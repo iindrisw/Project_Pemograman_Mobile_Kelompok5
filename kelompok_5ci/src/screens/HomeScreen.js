@@ -18,6 +18,9 @@ import { ambilSemuaProduk } from '../lib/produk';
 import { ambilIdTerlaris } from '../lib/penjualan';
 import { ambilIdRekomendasi } from '../lib/rekomendasi';
 
+/* Maksimal menu di Recommended for You (2 kolom x 4 baris) */
+const REC_MAX = 8;
+
 /* ----------------------------- Static dummy data ----------------------------- */
 const categories = [
   { id: '1', name: 'Bread', icon: 'barley' },
@@ -161,7 +164,7 @@ export default function HomeScreen({ navigation }) {
           const [data, idLaris, idRek] = await Promise.all([
             ambilSemuaProduk(),
             ambilIdTerlaris(6).catch(() => []),
-            ambilIdRekomendasi(6).catch(() => []),
+            ambilIdRekomendasi(8).catch(() => []),
           ]);
           if (aktif) {
             setProdukBaru(data);
@@ -188,7 +191,8 @@ export default function HomeScreen({ navigation }) {
   const rekomendasi = useMemo(
     () => idRekomendasi
       .map((id) => produkBaru.find((p) => String(p.id) === id))
-      .filter(Boolean),
+      .filter(Boolean)
+      .slice(0, REC_MAX),
     [idRekomendasi, produkBaru],
   );
 
@@ -198,7 +202,15 @@ export default function HomeScreen({ navigation }) {
   };
 
   const H_PADDING = 20;
-  const newArrivalsData = useMemo(() => produkBaru.slice(0, 6), [produkBaru]);
+  // Grid rekomendasi: 2 kolom x maksimal 4 baris = 8 menu
+  const REC_COLUMNS = 2;
+  const REC_GAP = 12;
+  const recCardWidth = (width - H_PADDING * 2 - REC_GAP * (REC_COLUMNS - 1)) / REC_COLUMNS;
+  // Terbaru dulu: urut dari waktu produk ditambahkan admin (created_at)
+  const newArrivalsData = useMemo(() => {
+    const waktu = (p) => Date.parse(p.createdAt || p.created_at || '') || 0;
+    return [...produkBaru].sort((a, b) => waktu(b) - waktu(a)).slice(0, 6);
+  }, [produkBaru]);
 
   const renderHeader = () => (
     <View>
@@ -254,21 +266,16 @@ export default function HomeScreen({ navigation }) {
         ))}
       </View>
 
-      {/* 3b. Recommended for You */}
+      {/* 3b. Recommended for You: grid 2 kolom (maks 4 baris = 8 menu), khusus per user */}
       {rekomendasi.length > 0 && (
         <>
           <Text style={[styles.sectionTitle, styles.sectionSpacing]}>Recommended for You</Text>
-          <FlatList
-            data={rekomendasi}
-            keyExtractor={(item) => item.id}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.horizontalList}
-            ItemSeparatorComponent={() => <View style={{ width: 14 }} />}
-            renderItem={({ item }) => (
+          <View style={styles.recGrid}>
+            {rekomendasi.map((item) => (
               <TouchableOpacity
+                key={item.id}
                 activeOpacity={0.9}
-                style={{ width: 180 }}
+                style={{ width: recCardWidth }}
                 onPress={() => navigation.navigate('ProductDetail', { item })}
                 accessibilityRole="button"
                 accessibilityLabel={`${item.name}, ${item.price}. Rekomendasi untukmu. Lihat detail`}
@@ -281,8 +288,8 @@ export default function HomeScreen({ navigation }) {
                   style={{ width: '100%' }}
                 />
               </TouchableOpacity>
-            )}
-          />
+            ))}
+          </View>
         </>
       )}
 
@@ -363,6 +370,7 @@ export default function HomeScreen({ navigation }) {
       ) : (
         <Text style={styles.emptyText}>Belum ada produk baru.</Text>
       )}
+
     </View>
   );
 
@@ -527,6 +535,13 @@ const createStyles = (t) =>
       marginBottom: 8,
     },
     categoryText: { fontSize: 13, fontWeight: '600', color: t.text },
+
+    recGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      paddingHorizontal: 20,
+      gap: 12,
+    },
 
     sectionSpacing: { marginTop: 24, marginBottom: 14, paddingHorizontal: 20 },
     sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

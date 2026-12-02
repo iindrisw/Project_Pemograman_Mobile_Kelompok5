@@ -35,3 +35,12 @@ export async function ambilIdRekomendasi(batas = 6) {
   if (error) throw error;
   return (data || []).map((r) => String(r.product_id));
 }
+
+/*
+  Dipanggil setelah checkout berhasil: minta server menghitung ulang rekomendasi
+  untuk akun yang sedang login (fungsi Edge "perbarui-rekomendasi-saya").
+  Fire-and-forget: kegagalan apa pun tidak mengganggu alur pesanan.
+*/
+export function perbaruiRekomendasiSaya() {
+  supabase.functions.invoke('perbarui-rekomendasi-saya').catch(() => {});
+}

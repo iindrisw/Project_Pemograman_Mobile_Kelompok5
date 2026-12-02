@@ -16,6 +16,7 @@ import { useCart } from '../context/CartContext';
 import { useTheme } from '../theme/ThemeContext';
 import BottomNav from '../components/BottomNav'; // Import BottomNav terpisah
 import { buatPesanan } from '../lib/penjualan';
+import { perbaruiRekomendasiSaya } from '../lib/rekomendasi';
 import { ambilSaldo, formatRupiah } from '../lib/saldo';
 
 export default function CartScreen({ navigation }) {
@@ -52,6 +53,7 @@ export default function CartScreen({ navigation }) {
     try {
       const hasil = await buatPesanan(cartItems, orderNotes);
       clearCart();
+      perbaruiRekomendasiSaya(); // hitung ulang rekomendasi akun ini di latar belakang
       navigation.navigate('CheckoutSuccess', {
         orderId: hasil.nomorPesanan,
         totalAmount: formatRupiah(hasil.total),
