@@ -7,7 +7,7 @@ import { supabase } from './supabase';
 // Nama bucket Storage. Harus SAMA dengan nama bucket di dashboard Supabase.
 export const BUCKET = 'produk';
 
-export const KATEGORI = ['Bread', 'Pastries', 'Cakes', 'Drinks', 'Other'];
+export const KATEGORI = ['Bread', 'Pastries', 'Cakes', 'Drinks']; // 4 kategori utama (dijaga constraint di database)
 
 // Harga ditampilkan dalam rupiah: 25000 -> "Rp 25.000"
 export const formatHarga = (n) =>

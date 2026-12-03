@@ -94,8 +94,9 @@ export default function UserMenuScreen({ navigation }) {
   const cardWidth = (width - H_PADDING * 2 - GAP) / 2;
 
   const handleAdd = (item) => {
-    addToCart(item);
-    Alert.alert('Berhasil', `${item.name} ditambahkan ke keranjang!`);
+    if (addToCart(item)) {
+      Alert.alert('Berhasil', `${item.name} ditambahkan ke keranjang!`);
+    }
   };
 
   // Navigasi ke detail khusus user (bisa diarahkan ke ProductDetail versi tanpa tombol admin, atau buat view terpisah)

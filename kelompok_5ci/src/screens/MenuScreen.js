@@ -108,8 +108,9 @@ export default function MenuScreen({ navigation, route }) {
   const cardWidth = (width - H_PADDING * 2 - GAP * (numColumns - 1)) / numColumns;
 
   const handleAdd = (item) => {
-    addToCart(item);
-    alert(`Added ${item.name} to cart!`);
+    if (addToCart(item)) {
+      Alert.alert('Berhasil', `${item.name} ditambahkan ke keranjang!`);
+    }
   };
 
   const openDetail = (item) => navigation.navigate('ProductDetail', { item });

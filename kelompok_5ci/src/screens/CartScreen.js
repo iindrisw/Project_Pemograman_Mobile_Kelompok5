@@ -16,8 +16,8 @@ import { useCart } from '../context/CartContext';
 import { useTheme } from '../theme/ThemeContext';
 import BottomNav from '../components/BottomNav'; // Import BottomNav terpisah
 import { buatPesanan } from '../lib/penjualan';
-import { perbaruiRekomendasiSaya } from '../lib/rekomendasi';
 import { ambilSaldo, formatRupiah } from '../lib/saldo';
+import { perbaruiRekomendasiSaya } from '../lib/rekomendasi';
 
 export default function CartScreen({ navigation }) {
   const { theme } = useTheme();
@@ -52,8 +52,20 @@ export default function CartScreen({ navigation }) {
     setMemproses(true);
     try {
       const hasil = await buatPesanan(cartItems, orderNotes);
+
+      // Pembayaran sudah sukses. Update AI berjalan terpisah dan tidak boleh
+      // menggagalkan checkout atau memicu pengguna mengulang pembayaran.
+      void perbaruiRekomendasiSaya().then((hasilAI) => {
+        if (!hasilAI?.ok && typeof __DEV__ !== 'undefined' && __DEV__) {
+          console.warn('[rekomendasi-update] checkout sukses, update AI tertunda:', hasilAI?.error);
+        }
+      }).catch((errorAI) => {
+        if (typeof __DEV__ !== 'undefined' && __DEV__) {
+          console.warn('[rekomendasi-update] gagal memulai update AI:', errorAI?.message || errorAI);
+        }
+      });
+
       clearCart();
-      perbaruiRekomendasiSaya(); // hitung ulang rekomendasi akun ini di latar belakang
       navigation.navigate('CheckoutSuccess', {
         orderId: hasil.nomorPesanan,
         totalAmount: formatRupiah(hasil.total),

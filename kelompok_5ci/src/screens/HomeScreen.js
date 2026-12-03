@@ -15,17 +15,14 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
 import { useCart } from '../context/CartContext';
 import { ambilSemuaProduk } from '../lib/produk';
-import { ambilIdTerlaris } from '../lib/penjualan';
-import { ambilIdRekomendasi } from '../lib/rekomendasi';
-
-/* Maksimal menu di Recommended for You (2 kolom x 4 baris) */
-const REC_MAX = 8;
+import { ambilDataHomeRekomendasi } from '../lib/rekomendasi';
 
 /* ----------------------------- Static dummy data ----------------------------- */
 const categories = [
   { id: '1', name: 'Bread', icon: 'barley' },
   { id: '2', name: 'Pastries', icon: 'food-croissant' },
   { id: '3', name: 'Cakes', icon: 'cake-variant' },
+  { id: '4', name: 'Drinks', icon: 'cup' },
 ];
 
 const IMG_CROISSANT = 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500';
@@ -153,26 +150,41 @@ export default function HomeScreen({ navigation }) {
 
   const [produkBaru, setProdukBaru] = useState([]);
   const [memuat, setMemuat] = useState(true);
-  const [idTerlaris, setIdTerlaris] = useState([]);
+  const [idFavoritmu, setIdFavoritmu] = useState([]);
   const [idRekomendasi, setIdRekomendasi] = useState([]);
+  const [penggunaBaru, setPenggunaBaru] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
       let aktif = true;
+      setMemuat(true);
       (async () => {
         try {
-          const [data, idLaris, idRek] = await Promise.all([
+          const [data, homeRecommendations] = await Promise.all([
             ambilSemuaProduk(),
-            ambilIdTerlaris(6).catch(() => []),
-            ambilIdRekomendasi(8).catch(() => []),
+            ambilDataHomeRekomendasi().catch((recommendationError) => {
+              // Kegagalan fitur AI tidak boleh menghilangkan katalog/Home utama.
+              if (typeof __DEV__ !== 'undefined' && __DEV__) {
+                console.warn('[HomeScreen] data rekomendasi tidak tersedia:', recommendationError?.message || recommendationError);
+              }
+              return { favoriteIds: [], recommendedIds: [], isNewUser: false };
+            }),
           ]);
           if (aktif) {
             setProdukBaru(data);
-            setIdTerlaris(idLaris);
-            setIdRekomendasi(idRek);
+            setIdFavoritmu(homeRecommendations.favoriteIds || []);
+            setIdRekomendasi(homeRecommendations.recommendedIds || []);
+            setPenggunaBaru(homeRecommendations.isNewUser === true);
           }
         } catch (e) {
-          // gagal memuat: daftar dibiarkan kosong
+          if (typeof __DEV__ !== 'undefined' && __DEV__) {
+            console.warn('[HomeScreen] gagal memuat section rekomendasi:', e?.message || e);
+          }
+          if (aktif) {
+            setIdFavoritmu([]);
+            setIdRekomendasi([]);
+            setPenggunaBaru(false);
+          }
         } finally {
           if (aktif) setMemuat(false);
         }
@@ -181,18 +193,17 @@ export default function HomeScreen({ navigation }) {
     }, []),
   );
 
-  const bestSellers = useMemo(
-    () => idTerlaris
+  const favoritmu = useMemo(
+    () => idFavoritmu
       .map((id) => produkBaru.find((p) => String(p.id) === id))
       .filter(Boolean),
-    [idTerlaris, produkBaru],
+    [idFavoritmu, produkBaru],
   );
 
   const rekomendasi = useMemo(
     () => idRekomendasi
       .map((id) => produkBaru.find((p) => String(p.id) === id))
-      .filter(Boolean)
-      .slice(0, REC_MAX),
+      .filter(Boolean),
     [idRekomendasi, produkBaru],
   );
 
@@ -202,10 +213,8 @@ export default function HomeScreen({ navigation }) {
   };
 
   const H_PADDING = 20;
-  // Grid rekomendasi: 2 kolom x maksimal 4 baris = 8 menu
-  const REC_COLUMNS = 2;
-  const REC_GAP = 12;
-  const recCardWidth = (width - H_PADDING * 2 - REC_GAP * (REC_COLUMNS - 1)) / REC_COLUMNS;
+  // Lebar kartu produk untuk carousel Favoritmu dan New Arrivals
+  const cardWidth = Math.floor((width - H_PADDING * 2 - 14) / 2);
   // Terbaru dulu: urut dari waktu produk ditambahkan admin (created_at)
   const newArrivalsData = useMemo(() => {
     const waktu = (p) => Date.parse(p.createdAt || p.created_at || '') || 0;
@@ -266,16 +275,53 @@ export default function HomeScreen({ navigation }) {
         ))}
       </View>
 
-      {/* 3b. Recommended for You: grid 2 kolom (maks 4 baris = 8 menu), khusus per user */}
-      {rekomendasi.length > 0 && (
+      {/* 4. Favoritmu berdasarkan riwayat transaksi pembelian */}
+      {favoritmu.length > 0 && (
         <>
-          <Text style={[styles.sectionTitle, styles.sectionSpacing]}>Recommended for You</Text>
-          <View style={styles.recGrid}>
-            {rekomendasi.map((item) => (
+          <Text style={[styles.sectionTitle, styles.sectionSpacing]}>Favoritmu ❤️</Text>
+          <FlatList
+            data={favoritmu}
+            keyExtractor={(item) => item.id}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.horizontalList}
+            ItemSeparatorComponent={() => <View style={{ width: 14 }} />}
+            renderItem={({ item }) => (
+              <TouchableOpacity
+                activeOpacity={0.9}
+                style={{ width: cardWidth }}
+                onPress={() => navigation.navigate('ProductDetail', { item })}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.name}, ${item.price}. Lihat detail`}
+              >
+                <ProductCard
+                  image={item.image}
+                  name={item.name}
+                  price={item.price}
+                  onAddToCart={() => handleAdd(item)}
+                  style={{ width: '100%' }}
+                />
+              </TouchableOpacity>
+            )}
+          />
+        </>
+      )}
+
+      {/* 5. Recommended for You: satu kolom, maksimal 8 produk */}
+      {penggunaBaru ? (
+        <View style={[styles.newCustomerCard, styles.sectionSpacing]}>
+          <MaterialCommunityIcons name="lightbulb-on-outline" size={24} color={theme.primary} />
+          <Text style={styles.newCustomerText}>Mulai belanja untuk mendapatkan rekomendasi personal.</Text>
+        </View>
+      ) : rekomendasi.length > 0 ? (
+        <>
+          <Text style={[styles.sectionTitle, styles.sectionSpacing]}>Recommended for You ✨</Text>
+          <View style={styles.recommendationList}>
+            {rekomendasi.slice(0, 8).map((item) => (
               <TouchableOpacity
                 key={item.id}
                 activeOpacity={0.9}
-                style={{ width: recCardWidth }}
+                style={styles.recommendationItem}
                 onPress={() => navigation.navigate('ProductDetail', { item })}
                 accessibilityRole="button"
                 accessibilityLabel={`${item.name}, ${item.price}. Rekomendasi untukmu. Lihat detail`}
@@ -291,43 +337,9 @@ export default function HomeScreen({ navigation }) {
             ))}
           </View>
         </>
-      )}
+      ) : null}
 
-      {/* 4. Best Sellers */}
-      <Text style={[styles.sectionTitle, styles.sectionSpacing]}>Best Sellers</Text>
-      {bestSellers.length > 0 ? (
-        <FlatList
-          data={bestSellers}
-          keyExtractor={(item) => item.id}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.horizontalList}
-          ItemSeparatorComponent={() => <View style={{ width: 14 }} />}
-          renderItem={({ item }) => (
-            <TouchableOpacity
-              activeOpacity={0.9}
-              style={{ width: 180 }}
-              onPress={() => navigation.navigate('ProductDetail', { item })}
-              accessibilityRole="button"
-              accessibilityLabel={`${item.name}, ${item.price}. Lihat detail`}
-            >
-              <ProductCard
-                image={item.image}
-                name={item.name}
-                price={item.price}
-                onAddToCart={() => handleAdd(item)}
-                style={{ width: '100%' }}
-              />
-            </TouchableOpacity>
-          )}
-        />
-      ) : (
-        <Text style={styles.emptyText}>
-          {memuat ? 'Memuat…' : 'Belum ada data penjualan.'}
-        </Text>
-      )}
-
-      {/* 5. New Arrivals */}
+      {/* 6. New Arrivals */}
       <View style={[styles.sectionHeader, styles.sectionSpacing]}>
         <Text style={styles.sectionTitle}>New Arrivals</Text>
         <TouchableOpacity
@@ -350,7 +362,7 @@ export default function HomeScreen({ navigation }) {
           renderItem={({ item }) => (
             <TouchableOpacity
               activeOpacity={0.9}
-              style={{ width: 180 }}
+              style={{ width: cardWidth }}
               onPress={() => navigation.navigate('ProductDetail', { item })}
               accessibilityRole="button"
               accessibilityLabel={`${item.name}, ${item.price}. Produk baru. Lihat detail`}
@@ -536,13 +548,30 @@ const createStyles = (t) =>
     },
     categoryText: { fontSize: 13, fontWeight: '600', color: t.text },
 
-    recGrid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
+    recommendationList: {
       paddingHorizontal: 20,
-      gap: 12,
+      gap: 14,
     },
-
+    recommendationItem: {
+      width: '100%',
+    },
+    newCustomerCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: t.surface,
+      borderWidth: 1,
+      borderColor: t.border,
+      borderRadius: 18,
+      padding: 16,
+    },
+    newCustomerText: {
+      flex: 1,
+      color: t.text,
+      fontSize: 14,
+      lineHeight: 21,
+      fontWeight: '600',
+    },
     sectionSpacing: { marginTop: 24, marginBottom: 14, paddingHorizontal: 20 },
     sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     sectionTitle: { fontSize: 22, fontWeight: 'bold', color: t.text },

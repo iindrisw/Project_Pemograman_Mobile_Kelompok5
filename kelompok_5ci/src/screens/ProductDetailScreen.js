@@ -74,8 +74,8 @@ export default function ProductDetailScreen({ navigation, route }) {
   };
 
   const handleAdd = () => {
-    for (let i = 0; i < qty; i += 1) addToCart(item);
-    setAdded(true);
+    // Satu ketukan = satu penambahan (jumlah qty) = satu aktivitas di keranjang_log
+    if (addToCart(item, qty)) setAdded(true);
   };
 
   const facts = [

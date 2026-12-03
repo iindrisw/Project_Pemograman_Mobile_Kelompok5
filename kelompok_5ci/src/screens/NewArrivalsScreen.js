@@ -7,9 +7,11 @@ import {
   TouchableOpacity,
   Image,
   useWindowDimensions,
+  Alert,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeContext';
+import { useCart } from '../context/CartContext';
 import { Ionicons } from '@expo/vector-icons';
 import { SearchMenuControls, useMenuSearch } from '../search menu';
 
@@ -64,6 +66,7 @@ export default function NewArrivalsScreen({ navigation, route }) {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const { addToCart } = useCart();
 
   const items = route?.params?.items?.length ? route.params.items : fallbackItems;
   const {
@@ -82,8 +85,9 @@ export default function NewArrivalsScreen({ navigation, route }) {
   const cardWidth = (width - H_PADDING * 2 - GAP * (numColumns - 1)) / numColumns;
 
   const handleAdd = (item) => {
-    // TODO: sambungkan ke cart
-    console.log('Add to cart:', item.name);
+    if (addToCart(item)) {
+      Alert.alert('Berhasil', `${item.name} ditambahkan ke keranjang!`);
+    }
   };
 
   const renderHeader = () => (
