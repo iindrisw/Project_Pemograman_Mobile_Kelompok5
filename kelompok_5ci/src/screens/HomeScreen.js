@@ -78,19 +78,36 @@ const heroSlides = [
 ];
 
 /* ---------------------------- Reusable ProductCard ---------------------------- */
-function ProductCard({ image, name, price, reason, style, onAddToCart }) {
+function ProductCard({ image, name, price, reason, badge, style, onAddToCart }) {
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <View style={[styles.productCard, style]}>
-      <Image source={{ uri: image }} style={styles.productImage} resizeMode="cover" />
-      <Text style={styles.productName} numberOfLines={2}>{name}</Text>
-      <Text style={styles.productPrice}>{price}</Text>
-      {reason ? <Text style={styles.productReason} numberOfLines={3}>{reason}</Text> : null}
-      <TouchableOpacity style={styles.addToCartBtn} onPress={onAddToCart} activeOpacity={0.85}>
-        <Text style={styles.addToCartText}>Add to Cart</Text>
-      </TouchableOpacity>
+      <View>
+        <Image source={{ uri: image }} style={styles.productImage} resizeMode="cover" />
+        {badge ? (
+          <View style={styles.rankBadge}>
+            <Ionicons name="trophy" size={11} color={theme.onPrimary} />
+            <Text style={styles.rankText}>{badge}</Text>
+          </View>
+        ) : null}
+      </View>
+      <View style={styles.productBody}>
+        <Text style={styles.productName} numberOfLines={2}>{name}</Text>
+        {reason ? (
+          <View style={styles.reasonBox}>
+            <Ionicons name="sparkles" size={11} color={theme.primary} />
+            <Text style={styles.productReason} numberOfLines={3}>{reason}</Text>
+          </View>
+        ) : null}
+        <View style={styles.priceRow}>
+          <Text style={styles.productPrice} numberOfLines={1} adjustsFontSizeToFit>{price}</Text>
+          <TouchableOpacity style={styles.addToCartBtn} onPress={onAddToCart} activeOpacity={0.85} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel={`Add ${name} to cart`}>
+            <Ionicons name="add" size={22} color={theme.onPrimary} />
+          </TouchableOpacity>
+        </View>
+      </View>
     </View>
   );
 }
@@ -125,15 +142,13 @@ function HeroCarousel({ width }) {
           scrollEventThrottle={16}
           renderItem={({ item }) => (
             <View style={[styles.bannerContainer, { width }]}>
-              <View style={styles.bannerAccent} />
-              <View style={styles.bannerTextContainer}>
-                <View style={styles.bannerTagRow}>
-                  <Ionicons name={item.icon} size={13} color={theme.primary} />
-                  <Text style={styles.bannerSubtitle}>{item.tag}</Text>
-                </View>
-                <Text style={styles.bannerTitle}>{item.title}</Text>
+              <Image source={{ uri: item.image }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+              <View style={styles.bannerShade} />
+              <View style={styles.bannerTagRow}>
+                <Ionicons name={item.icon} size={12} color={theme.onPrimary} />
+                <Text style={styles.bannerSubtitle}>{item.tag}</Text>
               </View>
-              <Image source={{ uri: item.image }} style={styles.bannerImage} resizeMode="cover" />
+              <Text style={styles.bannerTitle}>{item.title}</Text>
             </View>
           )}
         />
@@ -245,6 +260,9 @@ export default function HomeScreen({ navigation }) {
     setToast(`${item.name} added to cart`);
   };
 
+  const jam = new Date().getHours();
+  const sapaan = `Selamat ${jam < 11 ? 'pagi' : jam < 15 ? 'siang' : jam < 18 ? 'sore' : 'malam'}`;
+
   const H_PADDING = 20;
   const MENU_GAP = 14;
   const menuCardWidth = (width - H_PADDING * 2 - MENU_GAP * (MENU_COLUMNS - 1)) / MENU_COLUMNS;
@@ -289,8 +307,12 @@ export default function HomeScreen({ navigation }) {
   };
 
   const handleScroll = (e) => {
-    if (Platform.OS !== 'ios') return;
     const d = jarakDariDasar(e);
+    if (Platform.OS !== 'ios') {
+      // Android: sembunyikan penanda kalau pengguna menggulir menjauh dari dasar
+      if (d < -DASAR_TOLERANSI) setPull('idle');
+      return;
+    }
     if (d > PULL_THRESHOLD) setPull('ready');
     else if (d > 8) setPull('pulling');
     else setPull('idle');
@@ -313,37 +335,16 @@ export default function HomeScreen({ navigation }) {
     else setPull('idle');
   };
 
-  const renderFooter = () => (
-    <TouchableOpacity
-      style={[styles.pullFooter, pullState === 'ready' && styles.pullFooterReady]}
-      activeOpacity={0.85}
-      onPress={bukaMenu}
-      accessibilityRole="button"
-      accessibilityLabel="Lihat menu"
-    >
-      <Ionicons
-        name={pullState === 'ready' ? 'arrow-up-circle' : 'chevron-up'}
-        size={pullState === 'ready' ? 32 : 28}
-        color={theme.primary}
-      />
-      <Text style={styles.pullTitle}>Lihat Menu</Text>
-      <Text style={styles.pullHint}>
-        {pullState === 'ready'
-          ? 'Lepaskan untuk membuka menu'
-          : pullState === 'pulling'
-            ? 'Terus tarik ke atas…'
-            : 'Tarik ke atas untuk lihat semua menu'}
-      </Text>
-    </TouchableOpacity>
-  );
-
   const renderHeader = () => (
     <View>
       {/* 1. Header */}
       <View style={styles.header}>
         <View style={styles.brandContainer}>
           <MaterialCommunityIcons name="food-croissant" size={30} color={theme.primary} />
-          <Text style={styles.brandTitle}>Dapur Chikara</Text>
+          <View>
+            <Text style={styles.greeting}>{sapaan}</Text>
+            <Text style={styles.brandTitle}>Dapur Chikara</Text>
+          </View>
         </View>
         <View style={styles.headerActions}>
           <TouchableOpacity style={styles.iconButton} onPress={toggleTheme}>
@@ -401,7 +402,7 @@ export default function HomeScreen({ navigation }) {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.horizontalList}
           ItemSeparatorComponent={() => <View style={{ width: 14 }} />}
-          renderItem={({ item }) => (
+          renderItem={({ item, index }) => (
             <TouchableOpacity
               activeOpacity={0.9}
               style={{ width: 180 }}
@@ -413,6 +414,7 @@ export default function HomeScreen({ navigation }) {
                 image={item.image}
                 name={item.name}
                 price={item.price}
+                badge={`#${index + 1}`}
                 onAddToCart={() => handleAdd(item)}
                 style={{ width: '100%' }}
               />
@@ -565,7 +567,6 @@ export default function HomeScreen({ navigation }) {
         keyExtractor={(_, idx) => String(idx)}
         renderItem={null}
         ListHeaderComponent={renderHeader}
-        ListFooterComponent={renderFooter}
         onScroll={handleScroll}
         onScrollBeginDrag={handleBeginDrag}
         onScrollEndDrag={handleEndDrag}
@@ -574,8 +575,18 @@ export default function HomeScreen({ navigation }) {
         alwaysBounceVertical
         overScrollMode="always"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={{ paddingBottom: 70 + insets.bottom + 24 }}
       />
+
+      {/* Penanda tarik: hanya muncul saat ditarik di dasar halaman, seperti ganti chapter di Webtoon */}
+      {pullState !== 'idle' && (
+        <View style={[styles.pullPill, { bottom: 90 + insets.bottom }]} pointerEvents="none">
+          <Ionicons name={pullState === 'ready' ? 'arrow-up-circle' : 'chevron-up'} size={20} color={theme.primary} />
+          <Text style={styles.pullText}>
+            {pullState === 'ready' ? 'Lepaskan untuk membuka Menu' : 'Tarik ke atas untuk ke Menu'}
+          </Text>
+        </View>
+      )}
 
       {toast && (
         <View style={[styles.toast, { bottom: 90 + insets.bottom }]} pointerEvents="none">
@@ -610,7 +621,6 @@ export default function HomeScreen({ navigation }) {
 const createStyles = (t) =>
   StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: t.background },
-    scrollContent: { paddingBottom: 120 },
     emptyText: { textAlign: 'center', color: t.textMuted, marginVertical: 16 },
 
     header: {
@@ -622,9 +632,10 @@ const createStyles = (t) =>
       paddingBottom: 10,
     },
     brandContainer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    brandTitle: { fontSize: 22, fontWeight: 'bold', color: t.text },
+    brandTitle: { fontSize: 20, fontWeight: 'bold', color: t.text },
     headerActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    iconButton: { padding: 6 },
+    iconButton: { width: 40, height: 40, borderRadius: 20, marginLeft: 4, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' },
+    greeting: { fontSize: 12, color: t.textMuted },
     cartBadge: {
       position: 'absolute',
       top: 0,
@@ -655,44 +666,12 @@ const createStyles = (t) =>
     },
     toastText: { color: t.onPrimary, fontSize: 13, fontWeight: '600', flexShrink: 1 },
 
-    bannerContainer: {
-      backgroundColor: t.card,
-      borderRadius: 24,
-      padding: 20,
-      flexDirection: 'row',
-      alignItems: 'center',
-      overflow: 'hidden',
-      height: 170,
-    },
+    bannerContainer: { borderRadius: 24, padding: 18, overflow: 'hidden', height: 180, justifyContent: 'flex-end', backgroundColor: t.card },
+    bannerShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(30,15,5,0.5)' },
     carouselWrap: { marginHorizontal: 20, marginTop: 8 },
-    bannerTagRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 6 },
-    bannerAccent: {
-      position: 'absolute',
-      right: -30,
-      top: -30,
-      width: 170,
-      height: 170,
-      borderRadius: 85,
-      backgroundColor: t.primary,
-    },
-    bannerTextContainer: { flex: 1, paddingRight: 10 },
-    bannerSubtitle: {
-      fontSize: 10,
-      fontWeight: '700',
-      color: t.primary,
-      letterSpacing: 0.5,
-    },
-    bannerTitle: { fontSize: 20, fontWeight: 'bold', color: t.text, lineHeight: 26 },
-    bannerImage: {
-      width: 110,
-      height: 140,
-      borderRadius: 20,
-      elevation: 4,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 3 },
-      shadowOpacity: 0.2,
-      shadowRadius: 5,
-    },
+    bannerTagRow: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 5, marginBottom: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: t.primary },
+    bannerSubtitle: { fontSize: 10, fontWeight: '700', color: t.onPrimary, letterSpacing: 0.5 },
+    bannerTitle: { fontSize: 20, fontWeight: '800', color: '#FFFFFF', lineHeight: 26, maxWidth: '90%' },
     dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10 },
     dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: t.dot },
     dotActive: { width: 22, backgroundColor: t.primary },
@@ -703,30 +682,9 @@ const createStyles = (t) =>
       gap: 12,
       marginTop: 18,
     },
-    categoryCard: {
-      flex: 1,
-      backgroundColor: t.surface,
-      borderRadius: 20,
-      paddingVertical: 16,
-      alignItems: 'center',
-      borderWidth: 1,
-      borderColor: t.border,
-      elevation: 2,
-      shadowColor: t.shadow,
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.08,
-      shadowRadius: 4,
-    },
-    categoryIconCircle: {
-      width: 48,
-      height: 48,
-      borderRadius: 24,
-      backgroundColor: t.iconCircle,
-      justifyContent: 'center',
-      alignItems: 'center',
-      marginBottom: 8,
-    },
-    categoryText: { fontSize: 13, fontWeight: '600', color: t.text },
+    categoryCard: { flex: 1, flexDirection: 'column', alignItems: 'center', paddingVertical: 12, borderRadius: 18, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border },
+    categoryIconCircle: { width: 46, height: 46, borderRadius: 16, backgroundColor: t.iconCircle, justifyContent: 'center', alignItems: 'center', marginBottom: 6 },
+    categoryText: { fontSize: 13, fontWeight: '700', color: t.text },
 
     sectionSpacing: { marginTop: 24, marginBottom: 14, paddingHorizontal: 20 },
     sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -802,21 +760,8 @@ const createStyles = (t) =>
     },
     newViewAllText: { color: NEW_INK, fontWeight: '700', fontSize: 13 },
 
-    pullFooter: {
-      marginTop: 28,
-      marginHorizontal: 20,
-      paddingVertical: 16,
-      alignItems: 'center',
-      gap: 2,
-      borderRadius: 20,
-      borderWidth: 1,
-      borderStyle: 'dashed',
-      borderColor: t.border,
-      backgroundColor: t.surface,
-    },
-    pullFooterReady: { borderStyle: 'solid', borderColor: t.primary },
-    pullTitle: { fontSize: 16, fontWeight: '700', color: t.text },
-    pullHint: { fontSize: 12, color: t.textMuted },
+    pullPill: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border, elevation: 6 },
+    pullText: { fontSize: 13, fontWeight: '700', color: t.text },
 
     menuGrid: {
       flexDirection: 'row',
@@ -827,22 +772,17 @@ const createStyles = (t) =>
 
     horizontalList: { paddingHorizontal: 20, paddingBottom: 6 },
 
-    productCard: {
-      backgroundColor: t.card,
-      borderRadius: 20,
-      padding: 12,
-      elevation: 3,
-      shadowColor: t.shadow,
-      shadowOffset: { width: 0, height: 3 },
-      shadowOpacity: 0.12,
-      shadowRadius: 6,
-    },
-    productImage: { width: '100%', height: 110, borderRadius: 12, marginBottom: 10 },
-    productName: { fontSize: 15, fontWeight: 'bold', color: t.text, minHeight: 40 },
-    productPrice: { fontSize: 14, color: t.textMuted, marginBottom: 10 },
-    productReason: { fontSize: 11, lineHeight: 15, color: t.textMuted, minHeight: 45, marginBottom: 8 },
-    addToCartBtn: { backgroundColor: t.primary, paddingVertical: 9, borderRadius: 10, alignItems: 'center' },
-    addToCartText: { color: t.onPrimary, fontWeight: 'bold', fontSize: 12 },
+    productCard: { backgroundColor: t.card, borderRadius: 20, elevation: 3, shadowColor: t.shadow, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.12, shadowRadius: 6 },
+    productImage: { width: '100%', height: 128, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+    productBody: { padding: 12, gap: 8 },
+    productName: { fontSize: 14, fontWeight: '700', color: t.text, minHeight: 38 },
+    priceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    productPrice: { flex: 1, fontSize: 15, fontWeight: '800', color: t.primary },
+    reasonBox: { flexDirection: 'row', gap: 5, padding: 8, borderRadius: 10, backgroundColor: t.background, minHeight: 61 },
+    productReason: { flex: 1, fontSize: 11, lineHeight: 15, color: t.textMuted },
+    addToCartBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' },
+    rankBadge: { position: 'absolute', top: 8, left: 8, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: t.primary },
+    rankText: { color: t.onPrimary, fontSize: 11, fontWeight: '800' },
 
     bottomNav: {
       position: 'absolute',
