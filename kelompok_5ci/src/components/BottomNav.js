@@ -1,9 +1,12 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeContext';
+import FadeInView from './FadeInView';
+import PressableScale from './PressableScale';
+import { splashTo } from './SplashTransition';
 
 /*
  * Bottom navigation tunggal untuk seluruh aplikasi.
@@ -43,26 +46,25 @@ export default function BottomNav({ active }) {
       {TABS.map((tab) => {
         const isActive = tab.route === active;
         return (
-          <TouchableOpacity
+          <PressableScale
             key={tab.route}
             style={styles.navItem}
-            activeOpacity={0.8}
             onPress={() => {
-              if (!isActive) navigation.navigate(tab.route);
+              if (!isActive) splashTo(tab.label.toUpperCase(), () => navigation.navigate(tab.route));
             }}
             accessibilityRole="tab"
             accessibilityLabel={tab.label}
             accessibilityState={{ selected: isActive }}
           >
             {isActive ? (
-              <View style={styles.activeIcon}>
+              <FadeInView style={styles.activeIcon} distance={14} scaleFrom={0.3}>
                 <Ionicons name={tab.icon} size={19} color={theme.onPrimary} />
-              </View>
+              </FadeInView>
             ) : (
               <Ionicons name={tab.icon} size={24} color={theme.navInactive} />
             )}
             <Text style={isActive ? styles.activeLabel : styles.label}>{tab.label}</Text>
-          </TouchableOpacity>
+          </PressableScale>
         );
       })}
     </View>

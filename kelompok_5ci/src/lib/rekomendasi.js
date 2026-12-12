@@ -34,6 +34,17 @@ function pesanError(error, fallback) {
   return error?.message ? String(error.message) : fallback;
 }
 
+/** Penyebab asli kegagalan Edge Function: status HTTP atau error jaringan, plus alamat tujuan. */
+async function detailError(error) {
+  const ctx = error?.context;
+  const tujuan = `${supabase.functionsUrl}/rekomendasi-update`;
+  if (ctx?.status) {
+    const body = await ctx.json().catch(() => null);
+    return `HTTP ${ctx.status}: ${body?.error || body?.message || error.message}\n${tujuan}`;
+  }
+  return `${error?.message} (${ctx?.message || 'tanpa detail'})\n${tujuan}`;
+}
+
 function stokTersedia(product) {
   const rawStock = product?.stok ?? product?.stock ?? product?.jumlah_stok;
   return rawStock !== undefined && rawStock !== null && Number(rawStock) > 0;
@@ -75,7 +86,7 @@ export async function perbaruiRekomendasiSemuaUser() {
     const { data, error } = await supabase.functions.invoke('rekomendasi-update', {
       body: { scope: 'all' },
     });
-    if (error) return { ok: false, error: pesanError(error, 'Update seluruh rekomendasi gagal.') };
+    if (error) return { ok: false, error: await detailError(error) };
     return data || { ok: false, error: 'Server tidak mengembalikan hasil.' };
   } catch (error) {
     return { ok: false, error: pesanError(error, 'Update seluruh rekomendasi gagal.') };

@@ -1,45 +1,76 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useContext, useEffect, useRef } from 'react';
 import { Animated, Easing } from 'react-native';
+import { NavigationContext } from '@react-navigation/native';
+import { sisaSplash } from './SplashTransition';
 
-/**
- * Animasi masuk sederhana: fade + naik sedikit.
- * - delay    : jeda (ms) sebelum mulai, dipakai untuk efek berurutan (stagger)
- * - distance : jarak geser vertikal awal (px). 0 = fade saja.
- * Memakai native driver, jadi ringan dan tanpa library tambahan.
+/*
+ * Animasi masuk untuk seluruh aplikasi: fade + meluncur + membesar dengan pantulan halus.
+ * Diputar ulang setiap kali layarnya dibuka lagi (perpindahan halaman).
+ *
+ *   delay     : jeda (ms), dipakai supaya elemen muncul berurutan
+ *   distance  : jarak luncur
+ *   from      : 'bottom' | 'right'
+ *   scaleFrom : ukuran awal (1 = tanpa efek membesar)
  */
 export default function FadeInView({
   children,
-  delay = 0,
-  duration = 450,
-  distance = 16,
   style,
+  delay = 0,
+  distance = 28,
+  duration = 320,
+  from = 'bottom',
+  scaleFrom = 0.92,
+  ...rest
 }) {
-  const progress = useRef(new Animated.Value(0)).current;
+  const navigation = useContext(NavigationContext);
+  const opacity = useRef(new Animated.Value(0)).current;
+  const move = useRef(new Animated.Value(0)).current;
+  const running = useRef(null);
+
+  const play = useCallback(() => {
+    running.current?.stop();
+    opacity.setValue(0);
+    move.setValue(0);
+    running.current = Animated.sequence([
+      Animated.delay(delay + sisaSplash()),
+      Animated.parallel([
+        Animated.timing(opacity, {
+          toValue: 1,
+          duration,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.spring(move, {
+          toValue: 1,
+          friction: 6.5,
+          tension: 60,
+          useNativeDriver: true,
+        }),
+      ]),
+    ]);
+    running.current.start();
+  }, [delay, duration, opacity, move]);
 
   useEffect(() => {
-    Animated.timing(progress, {
-      toValue: 1,
-      duration,
-      delay,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-  }, [progress, delay, duration]);
+    play();
+    const lepas = navigation?.addListener('focus', play);
+    return () => {
+      lepas?.();
+      running.current?.stop();
+    };
+  }, [navigation, play]);
+
+  const geser = move.interpolate({ inputRange: [0, 1], outputRange: [distance, 0] });
+  const skala = move.interpolate({ inputRange: [0, 1], outputRange: [scaleFrom, 1] });
 
   return (
     <Animated.View
+      {...rest}
       style={[
         style,
         {
-          opacity: progress,
-          transform: [
-            {
-              translateY: progress.interpolate({
-                inputRange: [0, 1],
-                outputRange: [distance, 0],
-              }),
-            },
-          ],
+          opacity,
+          transform: [from === 'right' ? { translateX: geser } : { translateY: geser }, { scale: skala }],
         },
       ]}
     >

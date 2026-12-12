@@ -442,6 +442,27 @@ export default function AdminDashboardScreen({ navigation }) {
                 />
               ))}
             </Kartu>
+
+            <Text style={s.seksi}>Yang direkomendasikan sistem</Text>
+            <Kartu>
+              {detail.slots.length === 0 && <Text style={s.redup}>Belum ada rekomendasi untuk pengguna ini.</Text>}
+              <View style={s.hasilGrid}>
+                {detail.slots.map((x) => {
+                  const p = produk[x.product_id];
+                  const w = WARNA_TIPE[x.tipe] || theme.primary;
+                  return (
+                    <View key={x.product_id} style={s.hasil}>
+                      <View>
+                        {p?.image ? <Image source={{ uri: p.image }} style={s.hasilFoto} /> : <View style={s.hasilFoto} />}
+                        <View style={[s.posisi, { backgroundColor: w }]}><Text style={s.posisiTeks}>{x.posisi}</Text></View>
+                      </View>
+                      <Text style={s.judul} numberOfLines={2}>{p?.name || `Produk ${x.product_id}`}</Text>
+                      <Text style={[s.chipTeks, { color: w }]}>{TIPE[x.tipe] || x.tipe}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </Kartu>
           </>
         )}
       </ScrollView>
@@ -517,6 +538,9 @@ const buat = (t) => StyleSheet.create({
   slotRow: { flexDirection: 'row', gap: 6 },
   slot: { flex: 1, height: 40, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   fotoKecil: { width: 44, height: 44, borderRadius: 10, backgroundColor: t.border },
+  hasilGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 16 },
+  hasil: { width: '48%', gap: 4 },
+  hasilFoto: { width: '100%', height: 100, borderRadius: 12, backgroundColor: t.border },
   riwayat: { paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: t.border },
   peringatan: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: t.primary, backgroundColor: t.surface },
 });

@@ -9,8 +9,10 @@ import {
   useWindowDimensions,
   ActivityIndicator,
   Platform,
+  Animated,
 } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
+import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
@@ -18,6 +20,8 @@ import { useCart } from '../context/CartContext';
 import { ambilSemuaProduk } from '../lib/produk';
 import { ambilIdTerlaris } from '../lib/penjualan';
 import { ambilRekomendasiSlot } from '../lib/rekomendasi';
+import GlazedHero, { creamPalette } from '../components/GlazedHero';
+import OvenFooter from '../components/OvenFooter';
 
 /* Menu di Home: 6 produk acak (gacha), grid 2 kolom (kiri-kanan) x 3 baris */
 const MENU_MAX = 6;
@@ -28,7 +32,7 @@ const PULL_THRESHOLD = 80;   // iOS: jarak tarik melewati ujung bawah (pt) sebel
 const ANDROID_FLICK = 0.35;  // Android: kecepatan geser ke atas saat sudah di dasar (Android tidak melaporkan overscroll)
 const DASAR_TOLERANSI = 4;   // selisih px yang masih dianggap "sudah di dasar"
 
-/* Warna band New Arrivals (teks pakai coklat tua, kontras 7:1 di atas oranye ini) */
+/* Warna band Recommended for You (teks pakai coklat tua, kontras 7:1 di atas oranye ini) */
 const NEW_ORANGE = '#F59A2B';
 const NEW_INK = '#3A1D05';
 
@@ -48,9 +52,9 @@ const categories = [
   { id: '3', name: 'Cakes', icon: 'cake-variant' },
 ];
 
-const IMG_CROISSANT = 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500';
-const IMG_BREAD = 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=500';
-const IMG_TART = 'https://images.unsplash.com/photo-1519915028121-7d3463d20b13?w=500';
+const IMG_CROISSANT = 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=1000&q=80';
+const IMG_BREAD = 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=1000&q=80';
+const IMG_TART = 'https://images.unsplash.com/photo-1519915028121-7d3463d20b13?w=1000&q=80';
 
 /* Slide carousel di Home (isi informasi, silakan ganti teksnya) */
 const heroSlides = [
@@ -112,63 +116,6 @@ function ProductCard({ image, name, price, reason, badge, style, onAddToCart }) 
   );
 }
 
-/* ------------------------------- Hero carousel ------------------------------- */
-function HeroCarousel({ width }) {
-  const { theme } = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
-  const listRef = useRef(null);
-  const [active, setActive] = useState(0);
-
-  const handleScroll = (e) => {
-    const index = Math.round(e.nativeEvent.contentOffset.x / width);
-    if (index !== active && index >= 0 && index < heroSlides.length) {
-      setActive(index);
-    }
-  };
-
-  return (
-    <View>
-      <View style={styles.carouselWrap}>
-        <FlatList
-          ref={listRef}
-          data={heroSlides}
-          keyExtractor={(item) => item.id}
-          horizontal
-          pagingEnabled
-          decelerationRate="fast"
-          showsHorizontalScrollIndicator={false}
-          getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
-          onScroll={handleScroll}
-          scrollEventThrottle={16}
-          renderItem={({ item }) => (
-            <View style={[styles.bannerContainer, { width }]}>
-              <Image source={{ uri: item.image }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-              <View style={styles.bannerShade} />
-              <View style={styles.bannerTagRow}>
-                <Ionicons name={item.icon} size={12} color={theme.onPrimary} />
-                <Text style={styles.bannerSubtitle}>{item.tag}</Text>
-              </View>
-              <Text style={styles.bannerTitle}>{item.title}</Text>
-            </View>
-          )}
-        />
-      </View>
-
-      <View style={styles.dots}>
-        {heroSlides.map((slide, i) => (
-          <TouchableOpacity
-            key={slide.id}
-            hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
-            onPress={() => listRef.current?.scrollToIndex({ index: i, animated: true })}
-          >
-            <View style={[styles.dot, i === active && styles.dotActive]} />
-          </TouchableOpacity>
-        ))}
-      </View>
-    </View>
-  );
-}
-
 /* --------------------------------- Home screen -------------------------------- */
 export default function HomeScreen({ navigation }) {
   const { theme, isDark, toggleTheme } = useTheme();
@@ -176,6 +123,7 @@ export default function HomeScreen({ navigation }) {
 
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const isFocused = useIsFocused();
 
   const { addToCart, cartItems } = useCart();
   const cartCount = cartItems.reduce((sum, i) => sum + i.quantity, 0);
@@ -230,6 +178,16 @@ export default function HomeScreen({ navigation }) {
       setIdMenu(acak(produkBaru.map((p) => String(p.id))).slice(0, MENU_MAX));
     }
   }, [produkBaru, idMenu.length]);
+
+  // Kocok ulang menu: grid memudar, isinya diundi lagi, lalu muncul kembali dari bawah
+  const menuFade = useRef(new Animated.Value(1)).current;
+  const kocokMenu = () => {
+    if (produkBaru.length === 0) return;
+    Animated.timing(menuFade, { toValue: 0, duration: 140, useNativeDriver: true }).start(() => {
+      setIdMenu(acak(produkBaru.map((p) => String(p.id))).slice(0, MENU_MAX));
+      Animated.spring(menuFade, { toValue: 1, friction: 7, useNativeDriver: true }).start();
+    });
+  };
 
   const menuAcak = useMemo(
     () => idMenu
@@ -337,41 +295,21 @@ export default function HomeScreen({ navigation }) {
 
   const renderHeader = () => (
     <View>
-      {/* 1. Header */}
-      <View style={styles.header}>
-        <View style={styles.brandContainer}>
-          <MaterialCommunityIcons name="food-croissant" size={30} color={theme.primary} />
-          <View>
-            <Text style={styles.greeting}>{sapaan}</Text>
-            <Text style={styles.brandTitle}>Dapur Chikara</Text>
-          </View>
-        </View>
-        <View style={styles.headerActions}>
-          <TouchableOpacity style={styles.iconButton} onPress={toggleTheme}>
-            <Ionicons
-              name={isDark ? 'sunny-outline' : 'moon-outline'}
-              size={22}
-              color={theme.primary}
-            />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.iconButton}
-            onPress={() => navigation.navigate('Cart')}
-            accessibilityRole="button"
-            accessibilityLabel={`Open cart, ${cartCount} items`}
-          >
-            <Ionicons name="bag-handle-outline" size={24} color={theme.primary} />
-            {cartCount > 0 && (
-              <View style={styles.cartBadge}>
-                <Text style={styles.cartBadgeText}>{cartCount > 99 ? '99+' : cartCount}</Text>
-              </View>
-            )}
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* 2. Hero carousel */}
-      <HeroCarousel width={width - H_PADDING * 2} />
+      {/* Menutup celah saat layar ditarik ke bawah di iOS */}
+      <View
+        pointerEvents="none"
+        style={{ position: 'absolute', top: -800, left: 0, right: 0, height: 800, backgroundColor: creamPalette(isDark).base }}
+      />
+      {/* 1. Hero: foto roti + krim menetes (header & carousel jadi satu) */}
+      <GlazedHero
+        width={width}
+        slides={heroSlides}
+        sapaan={sapaan}
+        isDark={isDark}
+        onToggleTheme={toggleTheme}
+        cartCount={cartCount}
+        onOpenCart={() => navigation.navigate('Cart')}
+      />
 
       {/* 3. Categories */}
       <View style={styles.categoryContainer}>
@@ -427,10 +365,24 @@ export default function HomeScreen({ navigation }) {
         </Text>
       )}
 
-      {/* 4. Recommended for You (hasil AI, khusus per user) */}
+      {/* 4. Recommended for You (hasil AI, khusus per user): section unggulan, diberi band oranye */}
       {rekomendasi.length > 0 && (
-        <>
-          <Text style={[styles.sectionTitle, styles.sectionSpacing]}>Recommended for You</Text>
+        <View style={styles.newBand}>
+          <View style={styles.newCircleBig} pointerEvents="none" />
+          <View style={styles.newCircleSmall} pointerEvents="none" />
+          <View style={styles.newCircleDot} pointerEvents="none" />
+
+          <View style={styles.newBandHeader}>
+            <View style={{ flex: 1 }}>
+              <View style={styles.newBadge}>
+                <Ionicons name="sparkles" size={12} color={NEW_INK} />
+                <Text style={styles.newBadgeText}>KHUSUS UNTUKMU</Text>
+              </View>
+              <Text style={styles.newBandTitle}>Recommended for You</Text>
+              <Text style={styles.newBandSubtitle}>Dipilih dari seleramu dan riwayat belanjamu.</Text>
+            </View>
+          </View>
+
           <FlatList
             data={rekomendasi}
             keyExtractor={(item) => item.id}
@@ -457,90 +409,38 @@ export default function HomeScreen({ navigation }) {
               </TouchableOpacity>
             )}
           />
-        </>
+        </View>
       )}
 
-      {/* 5. New Arrivals: band oranye sebagai pemisah supaya halaman tidak terasa monoton */}
-      <View style={styles.newBand}>
-        <View style={styles.newCircleBig} pointerEvents="none" />
-        <View style={styles.newCircleSmall} pointerEvents="none" />
-        <View style={styles.newCircleDot} pointerEvents="none" />
-
-        <View style={styles.newBandHeader}>
-          <View style={{ flex: 1, paddingRight: 12 }}>
-            <View style={styles.newBadge}>
-              <Ionicons name="sparkles" size={12} color={NEW_INK} />
-              <Text style={styles.newBadgeText}>BARU DATANG</Text>
-            </View>
-            <Text style={styles.newBandTitle}>New Arrivals</Text>
-            <Text style={styles.newBandSubtitle}>Baru keluar dari oven. Cobain sebelum kehabisan!</Text>
-          </View>
-          <TouchableOpacity
-            style={styles.newViewAll}
-            onPress={() => navigation.navigate('NewArrivals', { items: produkBaru })}
-            accessibilityRole="button"
-            accessibilityLabel="Lihat semua produk baru"
-          >
-            <Text style={styles.newViewAllText}>View all</Text>
-            <Ionicons name="arrow-forward" size={14} color={NEW_INK} />
-          </TouchableOpacity>
-        </View>
-
-        {newArrivalsData.length > 0 ? (
-          <FlatList
-            data={newArrivalsData}
-            keyExtractor={(item) => item.id}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.horizontalList}
-            ItemSeparatorComponent={() => <View style={{ width: 14 }} />}
-            renderItem={({ item }) => (
-              <TouchableOpacity
-                activeOpacity={0.9}
-                style={{ width: 180 }}
-                onPress={() => navigation.navigate('ProductDetail', { item })}
-                accessibilityRole="button"
-                accessibilityLabel={`${item.name}, ${item.price}. Produk baru. Lihat detail`}
-              >
-                <ProductCard
-                  image={item.image}
-                  name={item.name}
-                  price={item.price}
-                  onAddToCart={() => handleAdd(item)}
-                  style={{ width: '100%' }}
-                />
-              </TouchableOpacity>
-            )}
-          />
-        ) : memuat ? (
-          <ActivityIndicator size="small" color={NEW_INK} style={{ marginVertical: 16 }} />
-        ) : (
-          <Text style={[styles.emptyText, { color: NEW_INK }]}>Belum ada produk baru.</Text>
-        )}
-      </View>
-
-      {/* 6. Menu: 6 produk acak (gacha), grid 2 kolom x 3 baris */}
+      {/* 5. New Arrivals */}
       <View style={[styles.sectionHeader, styles.sectionSpacing]}>
-        <Text style={styles.sectionTitle}>Menu</Text>
+        <Text style={styles.sectionTitle}>New Arrivals</Text>
         <TouchableOpacity
           style={styles.viewAllBtn}
-          onPress={() => navigation.navigate('Menu')}
+          onPress={() => navigation.navigate('NewArrivals', { items: produkBaru })}
+          accessibilityRole="button"
+          accessibilityLabel="Lihat semua produk baru"
         >
           <Text style={styles.viewAllText}>View all</Text>
           <Ionicons name="arrow-forward" size={14} color={theme.primary} />
         </TouchableOpacity>
       </View>
 
-      {menuAcak.length > 0 ? (
-        <View style={styles.menuGrid}>
-          {menuAcak.map((item) => (
+      {newArrivalsData.length > 0 ? (
+        <FlatList
+          data={newArrivalsData}
+          keyExtractor={(item) => item.id}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.horizontalList}
+          ItemSeparatorComponent={() => <View style={{ width: 14 }} />}
+          renderItem={({ item }) => (
             <TouchableOpacity
-              key={item.id}
               activeOpacity={0.9}
-              style={{ width: menuCardWidth }}
+              style={{ width: 180 }}
               onPress={() => navigation.navigate('ProductDetail', { item })}
               accessibilityRole="button"
-              accessibilityLabel={`${item.name}, ${item.price}. Lihat detail`}
+              accessibilityLabel={`${item.name}, ${item.price}. Produk baru. Lihat detail`}
             >
               <ProductCard
                 image={item.image}
@@ -550,18 +450,86 @@ export default function HomeScreen({ navigation }) {
                 style={{ width: '100%' }}
               />
             </TouchableOpacity>
-          ))}
+          )}
+        />
+      ) : memuat ? (
+        <ActivityIndicator size="small" color={theme.primary} style={{ marginVertical: 16 }} />
+      ) : (
+        <Text style={styles.emptyText}>Belum ada produk baru.</Text>
+      )}
+
+      {/* 6. Menu: 6 produk acak (gacha), dua kolom berselang-seling, bisa dikocok ulang */}
+      <View style={[styles.sectionHeader, styles.sectionSpacing]}>
+        <Text style={styles.sectionTitle}>Menu</Text>
+        <View style={styles.menuActions}>
+          <TouchableOpacity
+            style={styles.shuffleBtn}
+            onPress={kocokMenu}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Kocok ulang menu pilihan"
+          >
+            <Ionicons name="shuffle" size={15} color={theme.primary} />
+            <Text style={styles.shuffleText}>Kocok</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.viewAllBtn}
+            onPress={() => navigation.navigate('Menu')}
+          >
+            <Text style={styles.viewAllText}>View all</Text>
+            <Ionicons name="arrow-forward" size={14} color={theme.primary} />
+          </TouchableOpacity>
         </View>
+      </View>
+
+      {menuAcak.length > 0 ? (
+        <Animated.View
+          style={[
+            styles.menuGrid,
+            {
+              opacity: menuFade,
+              transform: [{ translateY: menuFade.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }],
+            },
+          ]}
+        >
+          {[0, 1].map((col) => (
+            <View key={col} style={{ width: menuCardWidth, gap: MENU_GAP, marginTop: col === 1 ? 26 : 0 }}>
+              {menuAcak
+                .filter((_, i) => i % MENU_COLUMNS === col)
+                .map((item) => (
+                  <TouchableOpacity
+                    key={item.id}
+                    activeOpacity={0.9}
+                    onPress={() => navigation.navigate('ProductDetail', { item })}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${item.name}, ${item.price}. Lihat detail`}
+                  >
+                    <ProductCard
+                      image={item.image}
+                      name={item.name}
+                      price={item.price}
+                      onAddToCart={() => handleAdd(item)}
+                      style={{ width: '100%' }}
+                    />
+                  </TouchableOpacity>
+                ))}
+            </View>
+          ))}
+        </Animated.View>
       ) : memuat ? (
         <ActivityIndicator size="small" color={theme.primary} style={{ marginVertical: 16 }} />
       ) : (
         <Text style={styles.emptyText}>Belum ada produk.</Text>
       )}
+
+      {/* 7. Footer oven */}
+      <OvenFooter isDark={isDark} onOpenMenu={() => navigation.navigate('Menu')} />
     </View>
   );
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <SafeAreaView style={styles.safeArea} edges={[]}>
+      {isFocused && <StatusBar style="dark" />}
       <FlatList
         data={[]}
         keyExtractor={(_, idx) => String(idx)}
@@ -575,7 +543,7 @@ export default function HomeScreen({ navigation }) {
         alwaysBounceVertical
         overScrollMode="always"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 70 + insets.bottom + 24 }}
+        contentContainerStyle={{ paddingBottom: 0 }}
       />
 
       {/* Penanda tarik: hanya muncul saat ditarik di dasar halaman, seperti ganti chapter di Webtoon */}
@@ -623,34 +591,6 @@ const createStyles = (t) =>
     safeArea: { flex: 1, backgroundColor: t.background },
     emptyText: { textAlign: 'center', color: t.textMuted, marginVertical: 16 },
 
-    header: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingHorizontal: 20,
-      paddingTop: 12,
-      paddingBottom: 10,
-    },
-    brandContainer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    brandTitle: { fontSize: 20, fontWeight: 'bold', color: t.text },
-    headerActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    iconButton: { width: 40, height: 40, borderRadius: 20, marginLeft: 4, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' },
-    greeting: { fontSize: 12, color: t.textMuted },
-    cartBadge: {
-      position: 'absolute',
-      top: 0,
-      right: 0,
-      minWidth: 18,
-      height: 18,
-      paddingHorizontal: 4,
-      borderRadius: 9,
-      backgroundColor: t.primary,
-      borderWidth: 2,
-      borderColor: t.background,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    cartBadgeText: { color: t.onPrimary, fontSize: 9, fontWeight: '700' },
     toast: {
       position: 'absolute',
       alignSelf: 'center',
@@ -665,16 +605,6 @@ const createStyles = (t) =>
       elevation: 6,
     },
     toastText: { color: t.onPrimary, fontSize: 13, fontWeight: '600', flexShrink: 1 },
-
-    bannerContainer: { borderRadius: 24, padding: 18, overflow: 'hidden', height: 180, justifyContent: 'flex-end', backgroundColor: t.card },
-    bannerShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(30,15,5,0.5)' },
-    carouselWrap: { marginHorizontal: 20, marginTop: 8 },
-    bannerTagRow: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 5, marginBottom: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: t.primary },
-    bannerSubtitle: { fontSize: 10, fontWeight: '700', color: t.onPrimary, letterSpacing: 0.5 },
-    bannerTitle: { fontSize: 20, fontWeight: '800', color: '#FFFFFF', lineHeight: 26, maxWidth: '90%' },
-    dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10 },
-    dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: t.dot },
-    dotActive: { width: 22, backgroundColor: t.primary },
 
     categoryContainer: {
       flexDirection: 'row',
@@ -749,26 +679,18 @@ const createStyles = (t) =>
     newBadgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.8, color: NEW_INK },
     newBandTitle: { fontSize: 24, fontWeight: '800', color: NEW_INK },
     newBandSubtitle: { fontSize: 13, color: NEW_INK, marginTop: 2, opacity: 0.85 },
-    newViewAll: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      backgroundColor: 'rgba(255,255,255,0.6)',
-      paddingHorizontal: 12,
-      paddingVertical: 7,
-      borderRadius: 999,
-    },
-    newViewAllText: { color: NEW_INK, fontWeight: '700', fontSize: 13 },
 
     pullPill: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border, elevation: 6 },
     pullText: { fontSize: 13, fontWeight: '700', color: t.text },
 
     menuGrid: {
       flexDirection: 'row',
-      flexWrap: 'wrap',
       paddingHorizontal: 20,
       gap: 14,
     },
+    menuActions: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+    shuffleBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border },
+    shuffleText: { fontSize: 12, fontWeight: '700', color: t.text },
 
     horizontalList: { paddingHorizontal: 20, paddingBottom: 6 },
 
