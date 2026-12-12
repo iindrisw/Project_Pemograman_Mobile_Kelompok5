@@ -8,6 +8,7 @@ import {
   Image,
   useWindowDimensions,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,14 +16,36 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
 import { useCart } from '../context/CartContext';
 import { ambilSemuaProduk } from '../lib/produk';
-import { ambilDataHomeRekomendasi } from '../lib/rekomendasi';
+import { ambilIdTerlaris } from '../lib/penjualan';
+import { ambilIdRekomendasi } from '../lib/rekomendasi';
+
+/* Menu di Home: 6 produk acak (gacha), grid 2 kolom (kiri-kanan) x 3 baris */
+const MENU_MAX = 6;
+const MENU_COLUMNS = 2;
+
+/* Tarik ke atas di dasar halaman untuk pindah ke Menu (seperti ganti chapter di Webtoon) */
+const PULL_THRESHOLD = 80;   // iOS: jarak tarik melewati ujung bawah (pt) sebelum "siap pindah"
+const ANDROID_FLICK = 0.35;  // Android: kecepatan geser ke atas saat sudah di dasar (Android tidak melaporkan overscroll)
+const DASAR_TOLERANSI = 4;   // selisih px yang masih dianggap "sudah di dasar"
+
+/* Warna band New Arrivals (teks pakai coklat tua, kontras 7:1 di atas oranye ini) */
+const NEW_ORANGE = '#F59A2B';
+const NEW_INK = '#3A1D05';
+
+function acak(list) {
+  const arr = [...list];
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
 
 /* ----------------------------- Static dummy data ----------------------------- */
 const categories = [
   { id: '1', name: 'Bread', icon: 'barley' },
   { id: '2', name: 'Pastries', icon: 'food-croissant' },
   { id: '3', name: 'Cakes', icon: 'cake-variant' },
-  { id: '4', name: 'Drinks', icon: 'cup' },
 ];
 
 const IMG_CROISSANT = 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500';
@@ -150,41 +173,31 @@ export default function HomeScreen({ navigation }) {
 
   const [produkBaru, setProdukBaru] = useState([]);
   const [memuat, setMemuat] = useState(true);
-  const [idFavoritmu, setIdFavoritmu] = useState([]);
+  const [idTerlaris, setIdTerlaris] = useState([]);
   const [idRekomendasi, setIdRekomendasi] = useState([]);
-  const [penggunaBaru, setPenggunaBaru] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
       let aktif = true;
-      setMemuat(true);
       (async () => {
         try {
-          const [data, homeRecommendations] = await Promise.all([
+          const [data, idLaris, idRek] = await Promise.all([
             ambilSemuaProduk(),
-            ambilDataHomeRekomendasi().catch((recommendationError) => {
-              // Kegagalan fitur AI tidak boleh menghilangkan katalog/Home utama.
-              if (typeof __DEV__ !== 'undefined' && __DEV__) {
-                console.warn('[HomeScreen] data rekomendasi tidak tersedia:', recommendationError?.message || recommendationError);
-              }
-              return { favoriteIds: [], recommendedIds: [], isNewUser: false };
+            ambilIdTerlaris(6).catch(() => []),
+            ambilIdRekomendasi(6).catch((e) => {
+              // Jangan diam-diam: biar kelihatan di log Metro kalau rekomendasi gagal dimuat
+              console.warn('[rekomendasi] gagal dimuat:', e?.message || e);
+              return [];
             }),
           ]);
           if (aktif) {
             setProdukBaru(data);
-            setIdFavoritmu(homeRecommendations.favoriteIds || []);
-            setIdRekomendasi(homeRecommendations.recommendedIds || []);
-            setPenggunaBaru(homeRecommendations.isNewUser === true);
+            setIdTerlaris(idLaris);
+            setIdRekomendasi(idRek);
+            if (__DEV__) console.log('[rekomendasi] id dari database:', idRek.length, idRek);
           }
         } catch (e) {
-          if (typeof __DEV__ !== 'undefined' && __DEV__) {
-            console.warn('[HomeScreen] gagal memuat section rekomendasi:', e?.message || e);
-          }
-          if (aktif) {
-            setIdFavoritmu([]);
-            setIdRekomendasi([]);
-            setPenggunaBaru(false);
-          }
+          // gagal memuat: daftar dibiarkan kosong
         } finally {
           if (aktif) setMemuat(false);
         }
@@ -193,11 +206,27 @@ export default function HomeScreen({ navigation }) {
     }, []),
   );
 
-  const favoritmu = useMemo(
-    () => idFavoritmu
+  // Gacha menu: diundi sekali saat Home dibuka (mis. setelah login), jadi tidak berubah
+  // tiap kali kembali dari halaman detail atau saat toast muncul.
+  const [idMenu, setIdMenu] = useState([]);
+  useEffect(() => {
+    if (idMenu.length === 0 && produkBaru.length > 0) {
+      setIdMenu(acak(produkBaru.map((p) => String(p.id))).slice(0, MENU_MAX));
+    }
+  }, [produkBaru, idMenu.length]);
+
+  const menuAcak = useMemo(
+    () => idMenu
       .map((id) => produkBaru.find((p) => String(p.id) === id))
       .filter(Boolean),
-    [idFavoritmu, produkBaru],
+    [idMenu, produkBaru],
+  );
+
+  const bestSellers = useMemo(
+    () => idTerlaris
+      .map((id) => produkBaru.find((p) => String(p.id) === id))
+      .filter(Boolean),
+    [idTerlaris, produkBaru],
   );
 
   const rekomendasi = useMemo(
@@ -213,13 +242,96 @@ export default function HomeScreen({ navigation }) {
   };
 
   const H_PADDING = 20;
-  // Lebar kartu produk untuk carousel Favoritmu dan New Arrivals
-  const cardWidth = Math.floor((width - H_PADDING * 2 - 14) / 2);
+  const MENU_GAP = 14;
+  const menuCardWidth = (width - H_PADDING * 2 - MENU_GAP * (MENU_COLUMNS - 1)) / MENU_COLUMNS;
   // Terbaru dulu: urut dari waktu produk ditambahkan admin (created_at)
   const newArrivalsData = useMemo(() => {
     const waktu = (p) => Date.parse(p.createdAt || p.created_at || '') || 0;
     return [...produkBaru].sort((a, b) => waktu(b) - waktu(a)).slice(0, 6);
   }, [produkBaru]);
+
+  // Tarik ke atas di dasar halaman -> buka Menu.
+  const [pullState, setPullState] = useState('idle'); // 'idle' | 'pulling' | 'ready'
+  const pullRef = useRef('idle');
+  const mulaiDiDasar = useRef(false);
+  const sudahPindah = useRef(false);
+
+  const setPull = useCallback((next) => {
+    if (pullRef.current !== next) {
+      pullRef.current = next;
+      setPullState(next);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      sudahPindah.current = false;
+      setPull('idle');
+      return undefined;
+    }, [setPull]),
+  );
+
+  const bukaMenu = useCallback(() => {
+    if (sudahPindah.current) return;
+    sudahPindah.current = true;
+    setPull('idle');
+    navigation.navigate('Menu');
+  }, [navigation, setPull]);
+
+  // >0 artinya sudah ditarik melewati ujung bawah (hanya iOS yang melaporkan nilai positif)
+  const jarakDariDasar = (e) => {
+    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    return contentOffset.y + layoutMeasurement.height - contentSize.height;
+  };
+
+  const handleScroll = (e) => {
+    if (Platform.OS !== 'ios') return;
+    const d = jarakDariDasar(e);
+    if (d > PULL_THRESHOLD) setPull('ready');
+    else if (d > 8) setPull('pulling');
+    else setPull('idle');
+  };
+
+  const handleBeginDrag = (e) => {
+    mulaiDiDasar.current = jarakDariDasar(e) >= -DASAR_TOLERANSI;
+    if (Platform.OS !== 'ios' && mulaiDiDasar.current) setPull('pulling');
+  };
+
+  const handleEndDrag = (e) => {
+    const d = jarakDariDasar(e);
+    if (Platform.OS === 'ios') {
+      if (d > PULL_THRESHOLD) bukaMenu();
+      else setPull('idle');
+      return;
+    }
+    const vy = e.nativeEvent.velocity?.y ?? 0;
+    if (mulaiDiDasar.current && d >= -DASAR_TOLERANSI && vy > ANDROID_FLICK) bukaMenu();
+    else setPull('idle');
+  };
+
+  const renderFooter = () => (
+    <TouchableOpacity
+      style={[styles.pullFooter, pullState === 'ready' && styles.pullFooterReady]}
+      activeOpacity={0.85}
+      onPress={bukaMenu}
+      accessibilityRole="button"
+      accessibilityLabel="Lihat menu"
+    >
+      <Ionicons
+        name={pullState === 'ready' ? 'arrow-up-circle' : 'chevron-up'}
+        size={pullState === 'ready' ? 32 : 28}
+        color={theme.primary}
+      />
+      <Text style={styles.pullTitle}>Lihat Menu</Text>
+      <Text style={styles.pullHint}>
+        {pullState === 'ready'
+          ? 'Lepaskan untuk membuka menu'
+          : pullState === 'pulling'
+            ? 'Terus tarik ke atas…'
+            : 'Tarik ke atas untuk lihat semua menu'}
+      </Text>
+    </TouchableOpacity>
+  );
 
   const renderHeader = () => (
     <View>
@@ -275,12 +387,46 @@ export default function HomeScreen({ navigation }) {
         ))}
       </View>
 
-      {/* 4. Favoritmu berdasarkan riwayat transaksi pembelian */}
-      {favoritmu.length > 0 && (
+      {/* 3b. Best Sellers (dihitung dari seluruh user) */}
+      <Text style={[styles.sectionTitle, styles.sectionSpacing]}>Best Sellers</Text>
+      {bestSellers.length > 0 ? (
+        <FlatList
+          data={bestSellers}
+          keyExtractor={(item) => item.id}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.horizontalList}
+          ItemSeparatorComponent={() => <View style={{ width: 14 }} />}
+          renderItem={({ item }) => (
+            <TouchableOpacity
+              activeOpacity={0.9}
+              style={{ width: 180 }}
+              onPress={() => navigation.navigate('ProductDetail', { item })}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.name}, ${item.price}. Lihat detail`}
+            >
+              <ProductCard
+                image={item.image}
+                name={item.name}
+                price={item.price}
+                onAddToCart={() => handleAdd(item)}
+                style={{ width: '100%' }}
+              />
+            </TouchableOpacity>
+          )}
+        />
+      ) : (
+        <Text style={styles.emptyText}>
+          {memuat ? 'Memuat…' : 'Belum ada data penjualan.'}
+        </Text>
+      )}
+
+      {/* 4. Recommended for You (hasil AI, khusus per user) */}
+      {rekomendasi.length > 0 && (
         <>
-          <Text style={[styles.sectionTitle, styles.sectionSpacing]}>Favoritmu ❤️</Text>
+          <Text style={[styles.sectionTitle, styles.sectionSpacing]}>Recommended for You</Text>
           <FlatList
-            data={favoritmu}
+            data={rekomendasi}
             keyExtractor={(item) => item.id}
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -289,10 +435,10 @@ export default function HomeScreen({ navigation }) {
             renderItem={({ item }) => (
               <TouchableOpacity
                 activeOpacity={0.9}
-                style={{ width: cardWidth }}
+                style={{ width: 180 }}
                 onPress={() => navigation.navigate('ProductDetail', { item })}
                 accessibilityRole="button"
-                accessibilityLabel={`${item.name}, ${item.price}. Lihat detail`}
+                accessibilityLabel={`${item.name}, ${item.price}. Rekomendasi untukmu. Lihat detail`}
               >
                 <ProductCard
                   image={item.image}
@@ -307,24 +453,47 @@ export default function HomeScreen({ navigation }) {
         </>
       )}
 
-      {/* 5. Recommended for You: satu kolom, maksimal 8 produk */}
-      {penggunaBaru ? (
-        <View style={[styles.newCustomerCard, styles.sectionSpacing]}>
-          <MaterialCommunityIcons name="lightbulb-on-outline" size={24} color={theme.primary} />
-          <Text style={styles.newCustomerText}>Mulai belanja untuk mendapatkan rekomendasi personal.</Text>
+      {/* 5. New Arrivals: band oranye sebagai pemisah supaya halaman tidak terasa monoton */}
+      <View style={styles.newBand}>
+        <View style={styles.newCircleBig} pointerEvents="none" />
+        <View style={styles.newCircleSmall} pointerEvents="none" />
+        <View style={styles.newCircleDot} pointerEvents="none" />
+
+        <View style={styles.newBandHeader}>
+          <View style={{ flex: 1, paddingRight: 12 }}>
+            <View style={styles.newBadge}>
+              <Ionicons name="sparkles" size={12} color={NEW_INK} />
+              <Text style={styles.newBadgeText}>BARU DATANG</Text>
+            </View>
+            <Text style={styles.newBandTitle}>New Arrivals</Text>
+            <Text style={styles.newBandSubtitle}>Baru keluar dari oven. Cobain sebelum kehabisan!</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.newViewAll}
+            onPress={() => navigation.navigate('NewArrivals', { items: produkBaru })}
+            accessibilityRole="button"
+            accessibilityLabel="Lihat semua produk baru"
+          >
+            <Text style={styles.newViewAllText}>View all</Text>
+            <Ionicons name="arrow-forward" size={14} color={NEW_INK} />
+          </TouchableOpacity>
         </View>
-      ) : rekomendasi.length > 0 ? (
-        <>
-          <Text style={[styles.sectionTitle, styles.sectionSpacing]}>Recommended for You ✨</Text>
-          <View style={styles.recommendationList}>
-            {rekomendasi.slice(0, 8).map((item) => (
+
+        {newArrivalsData.length > 0 ? (
+          <FlatList
+            data={newArrivalsData}
+            keyExtractor={(item) => item.id}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.horizontalList}
+            ItemSeparatorComponent={() => <View style={{ width: 14 }} />}
+            renderItem={({ item }) => (
               <TouchableOpacity
-                key={item.id}
                 activeOpacity={0.9}
-                style={styles.recommendationItem}
+                style={{ width: 180 }}
                 onPress={() => navigation.navigate('ProductDetail', { item })}
                 accessibilityRole="button"
-                accessibilityLabel={`${item.name}, ${item.price}. Rekomendasi untukmu. Lihat detail`}
+                accessibilityLabel={`${item.name}, ${item.price}. Produk baru. Lihat detail`}
               >
                 <ProductCard
                   image={item.image}
@@ -334,38 +503,37 @@ export default function HomeScreen({ navigation }) {
                   style={{ width: '100%' }}
                 />
               </TouchableOpacity>
-            ))}
-          </View>
-        </>
-      ) : null}
+            )}
+          />
+        ) : memuat ? (
+          <ActivityIndicator size="small" color={NEW_INK} style={{ marginVertical: 16 }} />
+        ) : (
+          <Text style={[styles.emptyText, { color: NEW_INK }]}>Belum ada produk baru.</Text>
+        )}
+      </View>
 
-      {/* 6. New Arrivals */}
+      {/* 6. Menu: 6 produk acak (gacha), grid 2 kolom x 3 baris */}
       <View style={[styles.sectionHeader, styles.sectionSpacing]}>
-        <Text style={styles.sectionTitle}>New Arrivals</Text>
+        <Text style={styles.sectionTitle}>Menu</Text>
         <TouchableOpacity
           style={styles.viewAllBtn}
-          onPress={() => navigation.navigate('NewArrivals', { items: produkBaru })}
+          onPress={() => navigation.navigate('Menu')}
         >
           <Text style={styles.viewAllText}>View all</Text>
           <Ionicons name="arrow-forward" size={14} color={theme.primary} />
         </TouchableOpacity>
       </View>
 
-      {newArrivalsData.length > 0 ? (
-        <FlatList
-          data={newArrivalsData}
-          keyExtractor={(item) => item.id}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.horizontalList}
-          ItemSeparatorComponent={() => <View style={{ width: 14 }} />}
-          renderItem={({ item }) => (
+      {menuAcak.length > 0 ? (
+        <View style={styles.menuGrid}>
+          {menuAcak.map((item) => (
             <TouchableOpacity
+              key={item.id}
               activeOpacity={0.9}
-              style={{ width: cardWidth }}
+              style={{ width: menuCardWidth }}
               onPress={() => navigation.navigate('ProductDetail', { item })}
               accessibilityRole="button"
-              accessibilityLabel={`${item.name}, ${item.price}. Produk baru. Lihat detail`}
+              accessibilityLabel={`${item.name}, ${item.price}. Lihat detail`}
             >
               <ProductCard
                 image={item.image}
@@ -375,14 +543,13 @@ export default function HomeScreen({ navigation }) {
                 style={{ width: '100%' }}
               />
             </TouchableOpacity>
-          )}
-        />
+          ))}
+        </View>
       ) : memuat ? (
         <ActivityIndicator size="small" color={theme.primary} style={{ marginVertical: 16 }} />
       ) : (
-        <Text style={styles.emptyText}>Belum ada produk baru.</Text>
+        <Text style={styles.emptyText}>Belum ada produk.</Text>
       )}
-
     </View>
   );
 
@@ -393,6 +560,14 @@ export default function HomeScreen({ navigation }) {
         keyExtractor={(_, idx) => String(idx)}
         renderItem={null}
         ListHeaderComponent={renderHeader}
+        ListFooterComponent={renderFooter}
+        onScroll={handleScroll}
+        onScrollBeginDrag={handleBeginDrag}
+        onScrollEndDrag={handleEndDrag}
+        scrollEventThrottle={16}
+        bounces
+        alwaysBounceVertical
+        overScrollMode="always"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       />
@@ -548,35 +723,102 @@ const createStyles = (t) =>
     },
     categoryText: { fontSize: 13, fontWeight: '600', color: t.text },
 
-    recommendationList: {
-      paddingHorizontal: 20,
-      gap: 14,
-    },
-    recommendationItem: {
-      width: '100%',
-    },
-    newCustomerCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      backgroundColor: t.surface,
-      borderWidth: 1,
-      borderColor: t.border,
-      borderRadius: 18,
-      padding: 16,
-    },
-    newCustomerText: {
-      flex: 1,
-      color: t.text,
-      fontSize: 14,
-      lineHeight: 21,
-      fontWeight: '600',
-    },
     sectionSpacing: { marginTop: 24, marginBottom: 14, paddingHorizontal: 20 },
     sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     sectionTitle: { fontSize: 22, fontWeight: 'bold', color: t.text },
     viewAllBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     viewAllText: { color: t.primary, fontWeight: '600', fontSize: 13 },
+
+    newBand: {
+      marginTop: 28,
+      paddingTop: 22,
+      paddingBottom: 22,
+      backgroundColor: NEW_ORANGE,
+      overflow: 'hidden',
+      borderTopLeftRadius: 32,
+      borderBottomRightRadius: 32,
+    },
+    newCircleBig: {
+      position: 'absolute',
+      top: -70,
+      right: -50,
+      width: 190,
+      height: 190,
+      borderRadius: 95,
+      backgroundColor: 'rgba(255,255,255,0.22)',
+    },
+    newCircleSmall: {
+      position: 'absolute',
+      bottom: -40,
+      left: -30,
+      width: 120,
+      height: 120,
+      borderRadius: 60,
+      backgroundColor: 'rgba(58,29,5,0.07)',
+    },
+    newCircleDot: {
+      position: 'absolute',
+      top: 70,
+      right: 96,
+      width: 14,
+      height: 14,
+      borderRadius: 7,
+      backgroundColor: 'rgba(255,255,255,0.5)',
+    },
+    newBandHeader: {
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      justifyContent: 'space-between',
+      paddingHorizontal: 20,
+      marginBottom: 16,
+    },
+    newBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      gap: 4,
+      backgroundColor: 'rgba(255,255,255,0.55)',
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+      marginBottom: 8,
+    },
+    newBadgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.8, color: NEW_INK },
+    newBandTitle: { fontSize: 24, fontWeight: '800', color: NEW_INK },
+    newBandSubtitle: { fontSize: 13, color: NEW_INK, marginTop: 2, opacity: 0.85 },
+    newViewAll: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: 'rgba(255,255,255,0.6)',
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 999,
+    },
+    newViewAllText: { color: NEW_INK, fontWeight: '700', fontSize: 13 },
+
+    pullFooter: {
+      marginTop: 28,
+      marginHorizontal: 20,
+      paddingVertical: 16,
+      alignItems: 'center',
+      gap: 2,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: t.border,
+      backgroundColor: t.surface,
+    },
+    pullFooterReady: { borderStyle: 'solid', borderColor: t.primary },
+    pullTitle: { fontSize: 16, fontWeight: '700', color: t.text },
+    pullHint: { fontSize: 12, color: t.textMuted },
+
+    menuGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      paddingHorizontal: 20,
+      gap: 14,
+    },
 
     horizontalList: { paddingHorizontal: 20, paddingBottom: 6 },
 
