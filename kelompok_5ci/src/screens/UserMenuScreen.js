@@ -14,6 +14,8 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeContext';
+import MeltView from '../components/MeltView';
+import { splashTo } from '../components/SplashTransition';
 import { Ionicons } from '@expo/vector-icons';
 import { useCart } from '../context/CartContext';
 import { ambilSemuaProduk } from '../lib/produk';
@@ -26,8 +28,9 @@ function UserGridCard({ item, width, onAdd, onPress }) {
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   return (
+    <MeltView style={{ width }}>
     <TouchableOpacity
-      style={[styles.card, { width }]}
+      style={[styles.card, styles.cardIsi]}
       activeOpacity={0.9}
       onPress={() => onPress(item)}
       accessibilityRole="button"
@@ -47,6 +50,7 @@ function UserGridCard({ item, width, onAdd, onPress }) {
         </TouchableOpacity>
       </View>
     </TouchableOpacity>
+    </MeltView>
   );
 }
 
@@ -204,7 +208,7 @@ export default function UserMenuScreen({ navigation }) {
 
         <TouchableOpacity
           style={styles.navItem}
-          onPress={() => navigation.navigate('Home')}
+          onPress={() => splashTo('BERANDA', () => navigation.navigate('Home'))}
           activeOpacity={0.8}
         >
           <Ionicons name="home-outline" size={24} color={theme.navInactive} />
@@ -213,7 +217,7 @@ export default function UserMenuScreen({ navigation }) {
 
         <TouchableOpacity
           style={styles.navItem}
-          onPress={() => navigation.navigate('Profile')}
+          onPress={() => splashTo('PROFIL', () => navigation.navigate('Profile'))}
           activeOpacity={0.8}
         >
           <Ionicons name="person-outline" size={24} color={theme.navInactive} />
@@ -292,6 +296,7 @@ const createStyles = (t) => StyleSheet.create({
   subTitle: { fontSize: 19, fontWeight: 'bold', color: t.text },
   count: { fontSize: 14, color: t.textMuted },
 
+  cardIsi: { width: '100%', flexGrow: 1 },
   card: {
     backgroundColor: t.card || t.surface,
     borderRadius: 20,
@@ -338,4 +343,4 @@ const createStyles = (t) => StyleSheet.create({
     justifyContent: 'center',
   },
   activeNavLabel: { marginTop: 2, color: t.primary, fontSize: 9 },
-});
+});

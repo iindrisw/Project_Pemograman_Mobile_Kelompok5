@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -9,14 +9,13 @@ import {
   TextInput,
   ActivityIndicator,
 } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useCart } from '../context/CartContext';
 import { useTheme } from '../theme/ThemeContext';
 import BottomNav from '../components/BottomNav'; // Import BottomNav terpisah
 import { buatPesanan } from '../lib/penjualan';
-import { ambilSaldo, formatRupiah } from '../lib/saldo';
+import { formatRupiah } from '../lib/saldo'; // hanya helper format harga
 import { perbaruiRekomendasiSaya } from '../lib/rekomendasi';
 
 export default function CartScreen({ navigation }) {
@@ -31,30 +30,17 @@ export default function CartScreen({ navigation }) {
   const [memproses, setMemproses] = useState(false);
   const [errorCheckout, setErrorCheckout] = useState('');
 
-  // Saldo diambil ulang tiap layar ini fokus (mis. setelah isi saldo)
-  const [saldo, setSaldo] = useState(null);
-  useFocusEffect(
-    useCallback(() => {
-      let aktif = true;
-      ambilSaldo()
-        .then((s) => { if (aktif) setSaldo(s); })
-        .catch(() => {}); // gagal memuat: server tetap memvalidasi saat checkout
-      return () => { aktif = false; };
-    }, []),
-  );
-  const saldoKurang = saldo !== null && saldo < subtotal;
-
-  // Checkout: server mengecek stok + saldo, memotong saldo, dan mencatat pesanan sekaligus.
+  // Checkout: server mengecek stok dan mencatat pesanan. Tidak ada pembayaran di aplikasi.
   // Keranjang HANYA dikosongkan kalau semuanya berhasil.
   const handleCheckout = async () => {
-    if (isEmpty || memproses || saldoKurang) return;
+    if (isEmpty || memproses) return;
     setErrorCheckout('');
     setMemproses(true);
     try {
       const hasil = await buatPesanan(cartItems, orderNotes);
 
-      // Pembayaran sudah sukses. Update AI berjalan terpisah dan tidak boleh
-      // menggagalkan checkout atau memicu pengguna mengulang pembayaran.
+      // Pesanan sudah tercatat. Update AI berjalan terpisah dan tidak boleh
+      // menggagalkan checkout atau memicu pengguna mengulang pesanan.
       void perbaruiRekomendasiSaya().then((hasilAI) => {
         if (!hasilAI?.ok && typeof __DEV__ !== 'undefined' && __DEV__) {
           console.warn('[rekomendasi-update] checkout sukses, update AI tertunda:', hasilAI?.error);
@@ -69,15 +55,9 @@ export default function CartScreen({ navigation }) {
       navigation.navigate('CheckoutSuccess', {
         orderId: hasil.nomorPesanan,
         totalAmount: formatRupiah(hasil.total),
-        saldoSisa: hasil.saldo,
       });
     } catch (e) {
-      const pesan = e?.message || '';
-      setErrorCheckout(
-        /could not find the function|PGRST202/i.test(pesan)
-          ? 'Fitur pembayaran belum aktif. Jalankan 06_pembayaran.sql di Supabase.'
-          : pesan || 'Gagal memproses pesanan. Coba lagi.',
-      );
+      setErrorCheckout(e?.message || 'Gagal memproses pesanan. Coba lagi.');
     } finally {
       setMemproses(false);
     }
@@ -190,27 +170,6 @@ export default function CartScreen({ navigation }) {
             <Text style={styles.totalTextValue}>{formatRupiah(subtotal)}</Text>
           </View>
 
-          <View style={styles.divider} />
-
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryTextLabel}>Saldo kamu</Text>
-            <Text style={[styles.summaryTextValue, saldoKurang && { color: theme.danger || '#D64545' }]}>
-              {saldo === null ? '…' : formatRupiah(saldo)}
-            </Text>
-          </View>
-
-          {saldoKurang && (
-            <TouchableOpacity
-              style={styles.topUpLink}
-              onPress={() => navigation.navigate('AddPayment')}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-            >
-              <Text style={styles.topUpText}>
-                Saldo kurang {formatRupiah(subtotal - saldo)}. Ketuk untuk isi saldo
-              </Text>
-            </TouchableOpacity>
-          )}
         </View>
       </ScrollView>
 
@@ -218,17 +177,17 @@ export default function CartScreen({ navigation }) {
       <View style={[styles.footer, { bottom: 70, paddingBottom: 12 }]}>
         {!!errorCheckout && <Text style={styles.checkoutError}>{errorCheckout}</Text>}
         <TouchableOpacity
-          style={[styles.checkoutButton, (isEmpty || memproses || saldoKurang) && styles.checkoutButtonDisabled]}
-          disabled={isEmpty || memproses || saldoKurang}
+          style={[styles.checkoutButton, (isEmpty || memproses) && styles.checkoutButtonDisabled]}
+          disabled={isEmpty || memproses}
           onPress={handleCheckout}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityState={{ disabled: isEmpty || memproses || saldoKurang, busy: memproses }}
+          accessibilityState={{ disabled: isEmpty || memproses, busy: memproses }}
         >
           {memproses ? (
             <ActivityIndicator color={theme.onPrimary} />
           ) : (
-            <Text style={styles.checkoutButtonText}>Pesan Sekarang (Checkout)</Text>
+            <Text style={styles.checkoutButtonText}>Pesan Sekarang</Text>
           )}
         </TouchableOpacity>
       </View>
@@ -347,8 +306,6 @@ const createStyles = (t) =>
     },
     checkoutButton: { backgroundColor: t.primary, borderRadius: 16, paddingVertical: 16, alignItems: 'center' },
     checkoutButtonDisabled: { opacity: 0.45 },
-    topUpLink: { marginTop: 4, paddingVertical: 6 },
-    topUpText: { color: t.primary, fontSize: 13, fontWeight: '600' },
     checkoutError: { color: t.danger || '#D64545', fontSize: 12, textAlign: 'center', marginBottom: 8 },
     checkoutButtonText: { color: t.onPrimary, fontSize: 16, fontWeight: 'bold' },
   });

@@ -1,168 +1,140 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+// Metro otomatis memilih SplashCanvas.web.js di browser, SplashCanvas.js di HP
+import { Cairan, siapkanEfek } from './SplashCanvas';
 
-import burst1 from './splash/burst1.png';
-import burst2 from './splash/burst2.png';
-import burst3 from './splash/burst3.png';
-import sea from './splash/sea.png';
-import light from './splash/light.png';
-import bubbles from './splash/bubbles.png';
-import edge from './splash/edge.png';
+/* ------------------------------ Yang boleh diubah ------------------------------ */
+const RASA = 'madu';  // 'madu' | 'krim'
+const SPEED = 1;      // 0.8 = lebih cepat, 1.2 = lebih lambat (lebih kental)
 
-/* Urutan waktu (ms). Mau lebih cepat / lambat? Ubah SPEED (0.8 = lebih cepat). */
-const SPEED = 1;
-const COVER = 520;   // layar sudah tertutup penuh, saatnya pindah halaman
-const REVEAL = 1250; // tirai air mulai tersingkap
-const TOTAL = 1650;
+const WARNA = {
+  madu: { terang: [1.0, 0.72, 0.16], pekat: [0.80, 0.40, 0.02] },
+  krim: { terang: [1.0, 0.92, 0.74], pekat: [0.91, 0.72, 0.46] },
+};
+
+const PINDAH = 1200;  // layar sudah tertutup penuh
+const SINGKAP = 1750; // sudah kering, halaman baru muncul
+const TOTAL = 2100;
+const MAKS = 14;      // jumlah grid maksimal yang meleleh (harus sama dengan di shader)
+
+
+/* ------------------------- Daftar grid di seluruh layar ------------------------ */
+const daftarGrid = new Set();
+export function daftarkanGrid(grid) {
+  daftarGrid.add(grid);
+  return () => daftarGrid.delete(grid);
+}
+
+const ukur = (node) => new Promise((selesai) => {
+  if (!node?.measureInWindow) { selesai(null); return; }
+  const batas = setTimeout(() => selesai(null), 80);
+  node.measureInWindow((x, y, w, h) => { clearTimeout(batas); selesai({ x, y, w, h }); });
+});
+
+const rgb = (hex) => {
+  let h = String(hex || '#ffffff').replace('#', '');
+  if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+  const angka = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  return angka.some(Number.isNaN) ? [1, 1, 1] : angka;
+};
 
 let buka = null;
 let tersingkapPada = 0;
 
-/* Panggil ini sebagai pengganti navigation.navigate langsung */
+/* Dipanggil layar sebagai pengganti navigation.navigate langsung */
+// Mengembalikan false kalau efek sedang berjalan (permintaan ini diabaikan)
 export function splashTo(judul, pindah) {
-  if (buka) buka(judul, pindah);
-  else pindah(); // <SplashHost /> belum dipasang: pindah biasa
+  if (buka && siapkanEfek()) return buka(pindah);
+  pindah(); // <SplashHost /> belum dipasang / efek tidak tersedia
+  return true;
 }
 
-/* Dipakai FadeInView supaya animasi isi halaman baru mulai saat tirai tersingkap */
+/* Dipakai FadeInView supaya isi halaman baru muncul setelah cairannya kering */
 export const sisaSplash = () => Math.max(0, tersingkapPada - Date.now());
 
-/* Pasang SATU kali di App.js, setelah NavigationContainer */
 export default function SplashHost() {
-  const { width: W, height: H } = useWindowDimensions();
-  const t = useRef(new Animated.Value(0)).current;
-  const [aksi, setAksi] = useState(null);
+  const { width, height } = useWindowDimensions();
+  const [data, setData] = useState(null);
+  const [tinggi, setTinggi] = useState(height);
   const sibuk = useRef(false);
+  const wadah = useRef(null);
 
   useEffect(() => {
-    buka = (judul, pindah) => {
-      if (sibuk.current) return;
+    const jalankan = async (pindah) => {
+      tersingkapPada = Date.now() + SINGKAP * SPEED;
+
+      const aktif = [...daftarGrid].filter((g) => g.aktif());
+      const asal = (await ukur(wadah.current)) || { x: 0, y: 0, w: width, h: height };
+      const terukur = await Promise.all(aktif.map(async (g) => ({ g, r: await ukur(g.node()) })));
+
+      // hanya grid yang terlihat; yang berada di dalam grid lain tidak dihitung dua kali
+      const terlihat = terukur.filter(({ r }) => r && r.w > 70 && r.h > 30 && r.h < 430
+        && r.x - asal.x < width - 20 && r.x - asal.x + r.w > 20
+        && r.y - asal.y < asal.h - 10 && r.y - asal.y + r.h > 0);
+      const didalam = (a, b) => a.x >= b.x - 2 && a.y >= b.y - 2
+        && a.x + a.w <= b.x + b.w + 2 && a.y + a.h <= b.y + b.h + 2;
+      const luar = terlihat
+        .filter((a) => !terlihat.some((b) => b !== a && didalam(a.r, b.r)))
+        .sort((a, b) => b.r.y - a.r.y) // yang paling bawah jatuh duluan
+        .slice(0, MAKS);
+
+      const kotak = [];
+      for (let i = 0; i < MAKS; i += 1) {
+        const r = luar[i]?.r;
+        if (r) kotak.push(r.x - asal.x, r.y - asal.y, r.w, r.h);
+        else kotak.push(0, 0, 0, 0);
+      }
+      const tema = aktif[0]?.tema() || { background: '#FBF6EF', card: '#FFFFFF' };
+
+      setTinggi(asal.h);
+      setData({
+        grid: luar.map(({ g }) => g),
+        uniforms: {
+          res: [width, asal.h],
+          n: luar.length,
+          kotak,
+          latar: rgb(tema.background),
+          kartu: rgb(tema.card || tema.surface),
+          terang: WARNA[RASA].terang,
+          pekat: WARNA[RASA].pekat,
+        },
+        pindah,
+        selesai: () => {
+          sibuk.current = false;
+          setData(null);
+          aktif.filter((g) => g.aktif()).forEach((g) => g.muncul()); // jaga-jaga kalau tidak jadi pindah
+        },
+      });
+    };
+    buka = (pindah) => {
+      if (sibuk.current) return false;
       sibuk.current = true;
-      tersingkapPada = Date.now() + REVEAL * SPEED;
-      setAksi({ judul, pindah });
+      jalankan(pindah).catch((e) => {
+        // gagal memulai efek: jangan sampai navigasi terkunci
+        console.warn('[splash] gagal memulai:', e?.message || e);
+        sibuk.current = false;
+        tersingkapPada = 0;
+        pindah();
+      });
+      return true;
     };
     return () => { buka = null; };
-  }, []);
+  }, [width, height]);
 
+  // pengaman: kalau efek macet, lepaskan kunci supaya tombol tidak mati selamanya
   useEffect(() => {
-    if (!aksi) return undefined;
-    t.setValue(0);
-    Animated.timing(t, { toValue: TOTAL, duration: TOTAL * SPEED, easing: Easing.linear, useNativeDriver: true })
-      .start(({ finished }) => {
-        if (!finished) return;
-        t.setValue(0);
-        sibuk.current = false;
-        setAksi(null);
-      });
-    const timer = setTimeout(aksi.pindah, COVER * SPEED);
-    return () => clearTimeout(timer);
-  }, [aksi, t]);
-
-  // ubah "pada waktu x nilainya y" menjadi animasi
-  const at = (waktu, nilai) => t.interpolate({ inputRange: waktu, outputRange: nilai, extrapolate: 'clamp' });
-  const frame = (mulai, akhir) => at([mulai - 1, mulai, akhir, akhir + 1], [0, 1, 1, 0]);
-  const tinggiTepi = (W * 200) / 720;
-  const ikon = Math.min(W * 0.85, 420);
+    if (!data) return undefined;
+    const jam = setTimeout(data.selesai, TOTAL * SPEED + 1500);
+    return () => clearTimeout(jam);
+  }, [data]);
 
   return (
-    <View style={styles.host} pointerEvents={aksi ? 'auto' : 'none'}>
-      <Animated.View
-        style={{
-          width: W,
-          height: H,
-          opacity: at([0, 1], [0, 1]),
-          transform: [{ translateY: at([REVEAL, REVEAL + 90, TOTAL], [0, H * 0.04, -(H + tinggiTepi)]) }],
-        }}
-      >
-        {/* 1. kilat putih */}
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#FDFEFF', opacity: at([0, 110], [0, 1]) }]} />
-
-        {/* 2. cipratan, 3 frame */}
-        {[[burst1, 110, 230, 0.75, 1], [burst2, 231, 360, 0.95, 1.15], [burst3, 361, 540, 1.05, 1.7]].map(
-          ([gambar, mulai, akhir, dari, ke]) => (
-            <Animated.Image
-              key={mulai}
-              source={gambar}
-              fadeDuration={0}
-              resizeMode="cover"
-              style={[styles.full, { width: W, height: H, opacity: frame(mulai, akhir), transform: [{ scale: at([mulai, akhir], [dari, ke]) }] }]}
-            />
-          ),
-        )}
-
-        {/* 3. bawah laut */}
-        <Animated.View style={[StyleSheet.absoluteFill, { opacity: at([380, 540], [0, 1]), overflow: 'hidden' }]}>
-          <Image source={sea} fadeDuration={0} resizeMode="stretch" style={[styles.full, { width: W, height: H }]} />
-          <Animated.Image
-            source={light}
-            fadeDuration={0}
-            style={[styles.full, { width: W, height: (W * 420) / 720, transform: [{ translateX: at([400, TOTAL], [40, -30]) }, { scale: 1.25 }] }]}
-          />
-
-          {/* croissant nyemplung terbalik */}
-          <Animated.View
-            style={{
-              position: 'absolute',
-              left: -ikon * 0.14,
-              top: H * 0.24,
-              transform: [
-                { translateY: at([400, 640, 800, TOTAL], [-H * 0.7, H * 0.04, 0, H * 0.09]) },
-                { rotate: at([400, 700, TOTAL], ['80deg', '195deg', '222deg']) },
-              ],
-            }}
-          >
-            <MaterialCommunityIcons name="food-croissant" size={ikon} color="#00E5FF" style={{ position: 'absolute', left: -14, top: 12 }} />
-            <MaterialCommunityIcons name="food-croissant" size={ikon} color="#FFFFFF" />
-          </Animated.View>
-
-          <Animated.Image
-            source={bubbles}
-            fadeDuration={0}
-            resizeMode="cover"
-            style={[styles.full, { width: W, height: H * 1.6, transform: [{ translateY: at([380, TOTAL], [H * 0.25, -H * 0.55]) }] }]}
-          />
-
-          {/* sisa buih yang tersedot ke atas */}
-          <Animated.Image
-            source={burst3}
-            fadeDuration={0}
-            resizeMode="cover"
-            style={[styles.full, { width: W, height: H, opacity: at([520, 880], [0.75, 0]), transform: [{ translateY: at([520, 880], [0, -H * 0.6]) }, { scaleX: at([520, 880], [1.3, 0.5]) }] }]}
-          />
-
-          {/* judul halaman tujuan, menghantam dari kanan */}
-          <Animated.View
-            style={[
-              styles.judulWrap,
-              {
-                top: H * 0.66,
-                opacity: at([620, 660], [0, 1]),
-                transform: [{ translateX: at([620, 760, 840, TOTAL], [W, -18, 0, -26]) }, { rotate: '-10deg' }],
-              },
-            ]}
-          >
-            <Animated.Text numberOfLines={1} style={[styles.judul, styles.bayangan, { fontSize: W * 0.21 }]}>{aksi?.judul}</Animated.Text>
-            <Animated.Text numberOfLines={1} style={[styles.judul, { fontSize: W * 0.21 }]}>{aksi?.judul}</Animated.Text>
-          </Animated.View>
-        </Animated.View>
-
-        {/* tepi ombak di bawah tirai */}
-        <Animated.Image
-          source={edge}
-          fadeDuration={0}
-          resizeMode="stretch"
-          style={{ position: 'absolute', top: H - 2, left: 0, width: W, height: tinggiTepi, opacity: at([REVEAL - 20, REVEAL], [0, 1]) }}
-        />
-      </Animated.View>
+    <View ref={wadah} collapsable={false} style={styles.host} pointerEvents={data ? 'auto' : 'none'}>
+      {data ? <Cairan data={data} ukuran={{ width, height: tinggi }} total={TOTAL} speed={SPEED} pindahPada={PINDAH} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  host: { ...StyleSheet.absoluteFillObject, zIndex: 999, elevation: 999, overflow: 'hidden' },
-  full: { position: 'absolute', top: 0, left: 0 },
-  judulWrap: { position: 'absolute', right: 8, left: 0, alignItems: 'flex-end' },
-  judul: { color: '#FFFFFF', fontWeight: '900', fontStyle: 'italic', letterSpacing: -2, paddingHorizontal: 14 },
-  bayangan: { position: 'absolute', color: '#00E5FF', top: 7, right: -7 },
+  host: { ...StyleSheet.absoluteFillObject, zIndex: 999, elevation: 999 },
 });

@@ -22,6 +22,8 @@ import { ambilIdTerlaris } from '../lib/penjualan';
 import { ambilRekomendasiSlot } from '../lib/rekomendasi';
 import GlazedHero, { creamPalette } from '../components/GlazedHero';
 import OvenFooter from '../components/OvenFooter';
+import MeltView from '../components/MeltView';
+import { splashTo } from '../components/SplashTransition';
 
 /* Menu di Home: 6 produk acak (gacha), grid 2 kolom (kiri-kanan) x 3 baris */
 const MENU_MAX = 6;
@@ -255,7 +257,7 @@ export default function HomeScreen({ navigation }) {
     if (sudahPindah.current) return;
     sudahPindah.current = true;
     setPull('idle');
-    navigation.navigate('Menu');
+    if (!splashTo('MENU', () => navigation.navigate('Menu'))) sudahPindah.current = false;
   }, [navigation, setPull]);
 
   // >0 artinya sudah ditarik melewati ujung bawah (hanya iOS yang melaporkan nilai positif)
@@ -314,11 +316,11 @@ export default function HomeScreen({ navigation }) {
       {/* 3. Categories */}
       <View style={styles.categoryContainer}>
         {categories.map((cat) => (
+          <MeltView key={cat.id} style={styles.categoryMelt}>
           <TouchableOpacity
-            key={cat.id}
             style={styles.categoryCard}
             activeOpacity={0.8}
-            onPress={() => navigation.navigate('Menu', { kategori: cat.name, nonce: Date.now() })}
+            onPress={() => splashTo('MENU', () => navigation.navigate('Menu', { kategori: cat.name, nonce: Date.now() }))}
             accessibilityRole="button"
             accessibilityLabel={`Lihat kategori ${cat.name}`}
           >
@@ -327,6 +329,7 @@ export default function HomeScreen({ navigation }) {
             </View>
             <Text style={styles.categoryText}>{cat.name}</Text>
           </TouchableOpacity>
+          </MeltView>
         ))}
       </View>
 
@@ -348,14 +351,16 @@ export default function HomeScreen({ navigation }) {
               accessibilityRole="button"
               accessibilityLabel={`${item.name}, ${item.price}. Lihat detail`}
             >
-              <ProductCard
-                image={item.image}
-                name={item.name}
-                price={item.price}
-                badge={`#${index + 1}`}
-                onAddToCart={() => handleAdd(item)}
-                style={{ width: '100%' }}
-              />
+              <MeltView>
+                <ProductCard
+                  image={item.image}
+                  name={item.name}
+                  price={item.price}
+                  badge={`#${index + 1}`}
+                  onAddToCart={() => handleAdd(item)}
+                  style={{ width: '100%' }}
+                />
+              </MeltView>
             </TouchableOpacity>
           )}
         />
@@ -398,14 +403,16 @@ export default function HomeScreen({ navigation }) {
                 accessibilityRole="button"
                 accessibilityLabel={`${item.name}, ${item.price}. Rekomendasi untukmu. ${item.alasan || ''} Lihat detail`}
               >
-                <ProductCard
-                  image={item.image}
-                  name={item.name}
-                  price={item.price}
-                  reason={item.alasan}
-                  onAddToCart={() => handleAdd(item)}
-                  style={{ width: '100%' }}
-                />
+                <MeltView>
+                  <ProductCard
+                    image={item.image}
+                    name={item.name}
+                    price={item.price}
+                    reason={item.alasan}
+                    onAddToCart={() => handleAdd(item)}
+                    style={{ width: '100%' }}
+                  />
+                </MeltView>
               </TouchableOpacity>
             )}
           />
@@ -442,13 +449,15 @@ export default function HomeScreen({ navigation }) {
               accessibilityRole="button"
               accessibilityLabel={`${item.name}, ${item.price}. Produk baru. Lihat detail`}
             >
-              <ProductCard
-                image={item.image}
-                name={item.name}
-                price={item.price}
-                onAddToCart={() => handleAdd(item)}
-                style={{ width: '100%' }}
-              />
+              <MeltView>
+                <ProductCard
+                  image={item.image}
+                  name={item.name}
+                  price={item.price}
+                  onAddToCart={() => handleAdd(item)}
+                  style={{ width: '100%' }}
+                />
+              </MeltView>
             </TouchableOpacity>
           )}
         />
@@ -474,7 +483,7 @@ export default function HomeScreen({ navigation }) {
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.viewAllBtn}
-            onPress={() => navigation.navigate('Menu')}
+            onPress={() => splashTo('MENU', () => navigation.navigate('Menu'))}
           >
             <Text style={styles.viewAllText}>View all</Text>
             <Ionicons name="arrow-forward" size={14} color={theme.primary} />
@@ -504,13 +513,15 @@ export default function HomeScreen({ navigation }) {
                     accessibilityRole="button"
                     accessibilityLabel={`${item.name}, ${item.price}. Lihat detail`}
                   >
-                    <ProductCard
-                      image={item.image}
-                      name={item.name}
-                      price={item.price}
-                      onAddToCart={() => handleAdd(item)}
-                      style={{ width: '100%' }}
-                    />
+                    <MeltView>
+                      <ProductCard
+                        image={item.image}
+                        name={item.name}
+                        price={item.price}
+                        onAddToCart={() => handleAdd(item)}
+                        style={{ width: '100%' }}
+                      />
+                    </MeltView>
                   </TouchableOpacity>
                 ))}
             </View>
@@ -523,7 +534,7 @@ export default function HomeScreen({ navigation }) {
       )}
 
       {/* 7. Footer oven */}
-      <OvenFooter isDark={isDark} onOpenMenu={() => navigation.navigate('Menu')} />
+      <OvenFooter isDark={isDark} onOpenMenu={() => splashTo('MENU', () => navigation.navigate('Menu'))} />
     </View>
   );
 
@@ -566,7 +577,7 @@ export default function HomeScreen({ navigation }) {
       <View style={[styles.bottomNav, { height: 70 + insets.bottom, paddingBottom: insets.bottom + 8 }]}>
         <TouchableOpacity
           style={styles.navItem}
-          onPress={() => navigation.navigate('Menu')}
+          onPress={() => splashTo('MENU', () => navigation.navigate('Menu'))}
         >
           <Ionicons name="bag-outline" size={24} color={theme.navInactive} />
           <Text style={styles.navLabel}>Menu</Text>
@@ -576,7 +587,7 @@ export default function HomeScreen({ navigation }) {
           <Ionicons name="home" size={26} color={theme.onPrimary} />
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Profile')}>
+        <TouchableOpacity style={styles.navItem} onPress={() => splashTo('PROFIL', () => navigation.navigate('Profile'))}>
           <Ionicons name="person-outline" size={24} color={theme.navInactive} />
           <Text style={styles.navLabel}>Profile</Text>
         </TouchableOpacity>
@@ -612,7 +623,8 @@ const createStyles = (t) =>
       gap: 12,
       marginTop: 18,
     },
-    categoryCard: { flex: 1, flexDirection: 'column', alignItems: 'center', paddingVertical: 12, borderRadius: 18, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border },
+    categoryMelt: { flex: 1 },
+    categoryCard: { flexGrow: 1, flexDirection: 'column', alignItems: 'center', paddingVertical: 12, borderRadius: 18, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border },
     categoryIconCircle: { width: 46, height: 46, borderRadius: 16, backgroundColor: t.iconCircle, justifyContent: 'center', alignItems: 'center', marginBottom: 6 },
     categoryText: { fontSize: 13, fontWeight: '700', color: t.text },
 

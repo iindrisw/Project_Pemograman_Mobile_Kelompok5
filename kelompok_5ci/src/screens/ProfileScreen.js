@@ -15,6 +15,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeContext';
 import FadeInView from '../components/FadeInView';
+import MeltView from '../components/MeltView';
+import { splashTo } from '../components/SplashTransition';
 import { supabase } from '../lib/supabase';
 import { useProfil } from '../lib/auth';
 import { perbaruiRekomendasiSemuaUser } from '../lib/rekomendasi';
@@ -23,14 +25,12 @@ import { uploadFoto } from '../lib/produk';
 // Nama route tiap menu (harus sama dengan name di Stack.Screen pada App.js)
 const routeByLabel = {
   'My Orders': 'MyOrders',
-  'Saldo & Pembayaran': 'Payments',
   'Settings': 'Settings',
   'Help & Support': 'Support',
 };
 
 const profileOptions = [
   { label: 'My Orders', icon: 'bag-handle-outline' },
-  { label: 'Saldo & Pembayaran', icon: 'wallet-outline' },
   { label: 'Settings', icon: 'settings-outline' },
   { label: 'Help & Support', icon: 'help-circle-outline' },
 ];
@@ -82,9 +82,9 @@ export default function ProfileScreen({ navigation }) {
     }
   };
 
-  const goToHome = () => navigation.navigate('Home');
+  const goToHome = () => splashTo('BERANDA', () => navigation.navigate('Home'));
   // Admin ke Menu (ada tombol kelola produk), user biasa ke UserMenu
-  const goToMenu = () => navigation.navigate(isAdmin ? 'Menu' : 'UserMenu');
+  const goToMenu = () => splashTo('MENU', () => navigation.navigate(isAdmin ? 'Menu' : 'UserMenu'));
 
   // Admin: latih ulang model hybrid dari keranjang + pesanan semua akun, simpan ke tabel rekomendasi
   const perbaruiRekomendasi = async () => {
@@ -151,6 +151,7 @@ export default function ProfileScreen({ navigation }) {
             <Text style={styles.avatarHint}>Tap to change photo</Text>
           </View>
 
+          <MeltView>
           <View style={styles.optionsCard}>
             {profileOptions.map((option, index) => {
               const rowStyle = [
@@ -186,11 +187,13 @@ export default function ProfileScreen({ navigation }) {
               );
             })}
           </View>
+          </MeltView>
 
           {/* Khusus admin: latih ulang model rekomendasi dari data penjualan & keranjang */}
           {isAdmin && (
+            <MeltView style={styles.jarakTombol}>
             <TouchableOpacity
-              style={[styles.adminButton, melatih && styles.adminButtonBusy]}
+              style={[styles.adminButton, styles.tanpaJarak, melatih && styles.adminButtonBusy]}
               onPress={perbaruiRekomendasi}
               disabled={melatih}
               activeOpacity={0.85}
@@ -207,21 +210,25 @@ export default function ProfileScreen({ navigation }) {
                 {melatih ? 'Memperbarui rekomendasi…' : 'Update Rekomendasi'}
               </Text>
             </TouchableOpacity>
+            </MeltView>
           )}
 
           {isAdmin && (
+            <MeltView style={styles.jarakTombol}>
             <TouchableOpacity
-              style={styles.adminButton}
+              style={[styles.adminButton, styles.tanpaJarak]}
               onPress={() => navigation.navigate('AdminDashboard')}
               accessibilityRole="button"
             >
               <Ionicons name="stats-chart-outline" size={17} color={theme.onPrimary} />
               <Text style={styles.adminButtonText}>Admin</Text>
             </TouchableOpacity>
+            </MeltView>
           )}
 
+          <MeltView style={styles.jarakTombol}>
           <TouchableOpacity
-            style={styles.logoutButton}
+            style={[styles.logoutButton, styles.tanpaJarak]}
             onPress={logOut}
             activeOpacity={0.8}
             accessibilityRole="button"
@@ -230,6 +237,7 @@ export default function ProfileScreen({ navigation }) {
             <MaterialCommunityIcons name="logout" size={17} color={theme.primary} />
             <Text style={styles.logoutText}>Log Out</Text>
           </TouchableOpacity>
+          </MeltView>
         </ScrollView>
 
         <View
@@ -346,6 +354,8 @@ const createStyles = (t) => StyleSheet.create({
     color: t.text,
     fontSize: 13,
   },
+  jarakTombol: { marginTop: 15 },
+  tanpaJarak: { marginTop: 0 },
   adminButton: {
     minHeight: 40,
     marginTop: 15,

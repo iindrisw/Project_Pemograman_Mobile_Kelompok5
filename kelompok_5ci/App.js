@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { CartProvider } from './src/context/CartContext';
 import { supabase } from './src/lib/supabase';
+import SplashHost from './src/components/SplashTransition';
 
 import AdminDashboardScreen from './src/screens/AdminDashboardScreen';
 // di dalam Stack.Navigator:
@@ -127,6 +128,7 @@ function RootNavigator() {
           <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} options={{ headerShown: false }} />
         </Stack.Navigator>
       </NavigationContainer>
+      <SplashHost />
     </>
   );
 }

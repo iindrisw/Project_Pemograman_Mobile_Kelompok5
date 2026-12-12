@@ -1,7 +1,8 @@
 import React, { useCallback, useContext, useEffect, useRef } from 'react';
 import { Animated, Easing } from 'react-native';
 import { NavigationContext } from '@react-navigation/native';
-import { sisaSplash } from './SplashTransition';
+import { useTheme } from '../theme/ThemeContext';
+import { daftarkanGrid, sisaSplash } from './SplashTransition';
 
 /*
  * Animasi masuk untuk seluruh aplikasi: fade + meluncur + membesar dengan pantulan halus.
@@ -26,6 +27,10 @@ export default function FadeInView({
   const opacity = useRef(new Animated.Value(0)).current;
   const move = useRef(new Animated.Value(0)).current;
   const running = useRef(null);
+  const view = useRef(null);
+  const { theme } = useTheme();
+  const tema = useRef(theme);
+  tema.current = theme;
 
   const play = useCallback(() => {
     running.current?.stop();
@@ -60,12 +65,23 @@ export default function FadeInView({
     };
   }, [navigation, play]);
 
+  // daftarkan diri supaya bisa meleleh saat pindah halaman
+  useEffect(() => daftarkanGrid({
+    node: () => view.current,
+    aktif: () => (navigation ? navigation.isFocused() : false),
+    tema: () => tema.current,
+    sembunyi: () => { running.current?.stop(); opacity.setValue(0); },
+    muncul: play,
+  }), [navigation, opacity, play]);
+
   const geser = move.interpolate({ inputRange: [0, 1], outputRange: [distance, 0] });
   const skala = move.interpolate({ inputRange: [0, 1], outputRange: [scaleFrom, 1] });
 
   return (
     <Animated.View
       {...rest}
+      ref={view}
+      collapsable={false}
       style={[
         style,
         {
