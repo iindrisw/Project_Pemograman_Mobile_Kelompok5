@@ -9,6 +9,9 @@ import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { CartProvider } from './src/context/CartContext';
 import { supabase } from './src/lib/supabase';
 
+import AdminDashboardScreen from './src/screens/AdminDashboardScreen';
+// di dalam Stack.Navigator:
+
 import OnboardingScreen from './src/screens/OnboardingScreen';
 import Login from './src/screens/Login';
 import Signup from './src/screens/Signup';
@@ -120,6 +123,8 @@ function RootNavigator() {
           <Stack.Screen name="AddPayment" component={AddPayment} />
           <Stack.Screen name="Settings" component={Settings} />
           <Stack.Screen name="Support" component={Support} />
+          
+          <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} options={{ headerShown: false }} />
         </Stack.Navigator>
       </NavigationContainer>
     </>

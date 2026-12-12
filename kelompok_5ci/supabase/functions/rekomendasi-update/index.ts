@@ -2,6 +2,7 @@
 // or for all relevant users from the Admin Dashboard.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { hitungRekomendasi, MODEL_VERSION } from "../_shared/recommender_model.js";
+import { terapkanSlot } from "../_shared/recommender_slots.js";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -100,11 +101,14 @@ Deno.serve(async (request: Request) => {
       throw new Error("Format data_latih dari database tidak sesuai kontrak Tahap 3C.");
     }
 
-    const result = hitungRekomendasi({
+    const trainingInput = {
       produk: trainingData.produk,
       penjualan: Array.isArray(trainingData.penjualan) ? trainingData.penjualan : [],
       keranjang: Array.isArray(trainingData.keranjang) ? trainingData.keranjang : [],
-    });
+    };
+    // Ranking model tidak diubah; lapisan slot menambahkan score_details.slot
+    // (tipe slot, alasan, kemiripan, sinyal) pada baris yang terpilih.
+    const result = terapkanSlot(trainingInput, hitungRekomendasi(trainingInput));
 
     const userIds = scope === "all" ? result.user_ids : [callerId];
     const selectedRows = scope === "all"
