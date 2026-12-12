@@ -17,7 +17,7 @@ import { useTheme } from '../theme/ThemeContext';
 import FadeInView from '../components/FadeInView';
 import { supabase } from '../lib/supabase';
 import { useProfil } from '../lib/auth';
-import { latihDanSimpanRekomendasi } from '../lib/latihRekomendasi';
+import { perbaruiRekomendasiSemuaUser } from '../lib/rekomendasi';
 import { uploadFoto } from '../lib/produk';
 
 // Nama route tiap menu (harus sama dengan name di Stack.Screen pada App.js)
@@ -91,11 +91,11 @@ export default function ProfileScreen({ navigation }) {
     if (melatih) return;
     setMelatih(true);
     try {
-      const r = await latihDanSimpanRekomendasi();
+      const r = await perbaruiRekomendasiSemuaUser();
+      if (!r.ok) throw new Error(r.error);
       Alert.alert(
         'Rekomendasi diperbarui',
-        `${r.nUser} akun, ${r.nProduk} produk, ${r.nInteraksi} pasangan akun-produk diproses.\n` +
-          `${r.nBaris} rekomendasi disimpan.`,
+        `${r.users_processed} akun diproses, ${r.recommendations_generated} baris rekomendasi disimpan.`,
       );
     } catch (e) {
       Alert.alert('Gagal memperbarui rekomendasi', e?.message || 'Terjadi kesalahan.');
@@ -206,6 +206,17 @@ export default function ProfileScreen({ navigation }) {
               <Text style={styles.adminButtonText}>
                 {melatih ? 'Memperbarui rekomendasi…' : 'Update Rekomendasi'}
               </Text>
+            </TouchableOpacity>
+          )}
+
+          {isAdmin && (
+            <TouchableOpacity
+              style={styles.adminButton}
+              onPress={() => navigation.navigate('AdminDashboard')}
+              accessibilityRole="button"
+            >
+              <Ionicons name="stats-chart-outline" size={17} color={theme.onPrimary} />
+              <Text style={styles.adminButtonText}>Admin</Text>
             </TouchableOpacity>
           )}
 

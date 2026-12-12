@@ -182,4 +182,43 @@ export async function ambilIdRekomendasi(batas = 6) {
   return (data || []).map((row) => String(row.product_id));
 }
 
+/**
+ * Rekomendasi Home: hanya baris ber-slot, diurutkan menurut posisi slot.
+ * Hasil lama tanpa data slot: pakai ranking teratas, tanpa alasan.
+ */
+export async function ambilRekomendasiSlot(batas = 6) {
+  const { data: authData } = await supabase.auth.getUser();
+  const userId = authData?.user?.id;
+  if (!userId) return [];
+
+  const { data, error } = await supabase
+    .from('rekomendasi')
+    .select('product_id, rank, score_details')
+    .eq('user_id', userId)
+    .order('rank', { ascending: true });
+  if (error) throw error;
+
+  const semua = data || [];
+  const berSlot = semua
+    .filter((row) => row.score_details?.slot)
+    .sort((a, b) => a.score_details.slot.posisi - b.score_details.slot.posisi);
+  const dipakai = berSlot.length ? berSlot : semua;
+  if (!dipakai.length) return [];
+
+  const { data: produk, error: stokError } = await supabase
+    .from('products')
+    .select('*')
+    .in('id', dipakai.map((row) => row.product_id));
+  if (stokError) throw stokError;
+  // Stok yang tidak diisi dianggap tersedia, sama seperti lapisan slot di server.
+  const habis = new Set((produk || [])
+    .filter((p) => (p.stok ?? p.stock ?? p.jumlah_stok) != null && !stokTersedia(p))
+    .map((p) => String(p.id)));
+
+  return dipakai
+    .filter((row) => !habis.has(String(row.product_id)))
+    .slice(0, batas)
+    .map((row) => ({ id: String(row.product_id), alasan: row.score_details?.slot?.alasan || null }));
+}
+
 export { stokTersedia };

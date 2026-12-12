@@ -17,7 +17,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { useCart } from '../context/CartContext';
 import { ambilSemuaProduk } from '../lib/produk';
 import { ambilIdTerlaris } from '../lib/penjualan';
-import { ambilIdRekomendasi } from '../lib/rekomendasi';
+import { ambilRekomendasiSlot } from '../lib/rekomendasi';
 
 /* Menu di Home: 6 produk acak (gacha), grid 2 kolom (kiri-kanan) x 3 baris */
 const MENU_MAX = 6;
@@ -78,7 +78,7 @@ const heroSlides = [
 ];
 
 /* ---------------------------- Reusable ProductCard ---------------------------- */
-function ProductCard({ image, name, price, style, onAddToCart }) {
+function ProductCard({ image, name, price, reason, style, onAddToCart }) {
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
@@ -87,6 +87,7 @@ function ProductCard({ image, name, price, style, onAddToCart }) {
       <Image source={{ uri: image }} style={styles.productImage} resizeMode="cover" />
       <Text style={styles.productName} numberOfLines={2}>{name}</Text>
       <Text style={styles.productPrice}>{price}</Text>
+      {reason ? <Text style={styles.productReason} numberOfLines={3}>{reason}</Text> : null}
       <TouchableOpacity style={styles.addToCartBtn} onPress={onAddToCart} activeOpacity={0.85}>
         <Text style={styles.addToCartText}>Add to Cart</Text>
       </TouchableOpacity>
@@ -184,7 +185,7 @@ export default function HomeScreen({ navigation }) {
           const [data, idLaris, idRek] = await Promise.all([
             ambilSemuaProduk(),
             ambilIdTerlaris(6).catch(() => []),
-            ambilIdRekomendasi(6).catch((e) => {
+            ambilRekomendasiSlot(6).catch((e) => {
               // Jangan diam-diam: biar kelihatan di log Metro kalau rekomendasi gagal dimuat
               console.warn('[rekomendasi] gagal dimuat:', e?.message || e);
               return [];
@@ -231,7 +232,10 @@ export default function HomeScreen({ navigation }) {
 
   const rekomendasi = useMemo(
     () => idRekomendasi
-      .map((id) => produkBaru.find((p) => String(p.id) === id))
+      .map(({ id, alasan }) => {
+        const produk = produkBaru.find((p) => String(p.id) === id);
+        return produk ? { ...produk, alasan } : null;
+      })
       .filter(Boolean),
     [idRekomendasi, produkBaru],
   );
@@ -438,12 +442,13 @@ export default function HomeScreen({ navigation }) {
                 style={{ width: 180 }}
                 onPress={() => navigation.navigate('ProductDetail', { item })}
                 accessibilityRole="button"
-                accessibilityLabel={`${item.name}, ${item.price}. Rekomendasi untukmu. Lihat detail`}
+                accessibilityLabel={`${item.name}, ${item.price}. Rekomendasi untukmu. ${item.alasan || ''} Lihat detail`}
               >
                 <ProductCard
                   image={item.image}
                   name={item.name}
                   price={item.price}
+                  reason={item.alasan}
                   onAddToCart={() => handleAdd(item)}
                   style={{ width: '100%' }}
                 />
@@ -835,6 +840,7 @@ const createStyles = (t) =>
     productImage: { width: '100%', height: 110, borderRadius: 12, marginBottom: 10 },
     productName: { fontSize: 15, fontWeight: 'bold', color: t.text, minHeight: 40 },
     productPrice: { fontSize: 14, color: t.textMuted, marginBottom: 10 },
+    productReason: { fontSize: 11, lineHeight: 15, color: t.textMuted, minHeight: 45, marginBottom: 8 },
     addToCartBtn: { backgroundColor: t.primary, paddingVertical: 9, borderRadius: 10, alignItems: 'center' },
     addToCartText: { color: t.onPrimary, fontWeight: 'bold', fontSize: 12 },
 
