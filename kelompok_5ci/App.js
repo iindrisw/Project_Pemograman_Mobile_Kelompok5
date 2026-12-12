@@ -8,9 +8,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { CartProvider } from './src/context/CartContext';
 import { supabase } from './src/lib/supabase';
-import SplashHost from './src/components/SplashTransition';
 
 import AdminDashboardScreen from './src/screens/AdminDashboardScreen';
+import SplashHost from './src/components/SplashTransition';
+
 // di dalam Stack.Navigator:
 
 import OnboardingScreen from './src/screens/OnboardingScreen';
@@ -28,8 +29,6 @@ import HapusProductScreen from './src/screens/HapusProductScreen';
 import CheckoutSuccessScreen from './src/screens/CheckoutSuccessScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import MyOrders from './src/screens/MyOrders';
-import Payments from './src/screens/Payments';
-import AddPayment from './src/screens/AddPayment';
 import Settings from './src/screens/Settings';
 import Support from './src/screens/Support';
 
@@ -120,8 +119,6 @@ function RootNavigator() {
           <Stack.Screen name="Profile" component={ProfileScreen} options={{ animation: 'fade_from_bottom' }} />
 
           <Stack.Screen name="MyOrders" component={MyOrders} />
-          <Stack.Screen name="Payments" component={Payments} />
-          <Stack.Screen name="AddPayment" component={AddPayment} />
           <Stack.Screen name="Settings" component={Settings} />
           <Stack.Screen name="Support" component={Support} />
           
