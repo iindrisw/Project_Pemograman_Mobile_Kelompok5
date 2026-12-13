@@ -1,0 +1,41 @@
+{
+  "source": "csv",
+  "model_version": "chikara-hybrid-tags-v1.0.0",
+  "status": "insufficient_data",
+  "catatan": "Data baru 2 user, 17 produk, 6 interaksi; di bawah ambang evaluasi (minimal 5 user dan 5 pasangan relevan). Angka dari versi lama train.py dihapus karena tidak valid sebagai bukti performa. Jalankan ulang `python train.py --source csv --data-dir data/real` setelah produk dan transaksi bertambah untuk menimpa file ini.",
+  "parameters": {
+    "dim": 16,
+    "epochs": 60,
+    "learning_rate": 0.02,
+    "regularization": 0.05,
+    "batch_size": 256,
+    "weights": {
+      "tfidf": 1.0,
+      "category": 1.0,
+      "taste": 0.5,
+      "texture": 0.5,
+      "ingredient": 0.5,
+      "drink_base": 0.5,
+      "temperature": 0.5,
+      "aroma": 0.35,
+      "character": 0.35,
+      "occasion": 0.35
+    }
+  },
+  "target": "semua",
+  "k": 5,
+  "n_users": 2,
+  "n_products": 17,
+  "n_interactions": 6,
+  "evaluation": {
+    "model_version": "chikara-hybrid-tags-v1.0.0",
+    "standard": {
+      "status": "insufficient_data",
+      "reason": "Belum cukup user/pasangan relevan untuk evaluasi yang layak."
+    },
+    "cold_item": {
+      "status": "insufficient_data",
+      "reason": "Belum cukup user/pasangan relevan untuk evaluasi yang layak."
+    }
+  }
+}
