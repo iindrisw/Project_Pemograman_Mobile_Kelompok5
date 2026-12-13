@@ -1,13 +1,9 @@
 import { supabase } from './supabase';
 
 /*
-  Checkout: SATU panggilan ke database yang melakukan semuanya sekaligus (atomik):
-    - harga dihitung ulang oleh server dari tabel produk (bukan dari aplikasi)
-    - stok dicek lalu dikurangi
-    - saldo dicek lalu dipotong
-    - pesanan dicatat
-  Kalau salah satu gagal (stok kurang / saldo kurang), TIDAK ada yang berubah.
-  Mengembalikan { nomorPesanan, total, saldo } (saldo = sisa saldo).
+  Checkout: memanggil RPC buat_pesanan di database.
+  Harga dihitung dari tabel produk, stok dicek lalu dikurangi, dan pesanan dicatat.
+  Mengembalikan { nomorPesanan, total, saldo }.
 */
 export async function buatPesanan(cartItems, catatan) {
   const items = (cartItems || [])
@@ -20,10 +16,12 @@ export async function buatPesanan(cartItems, catatan) {
     p_catatan: (catatan || '').trim() || null,
   });
   if (error) throw error;
+
+  const row = Array.isArray(data) ? data[0] : data;
   return {
-    nomorPesanan: data.nomor_pesanan,
-    total: Number(data.total),
-    saldo: Number(data.saldo),
+    nomorPesanan: row?.nomor_pesanan,
+    total: Number(row?.total) || 0,
+    saldo: Number(row?.saldo ?? 0),
   };
 }
 

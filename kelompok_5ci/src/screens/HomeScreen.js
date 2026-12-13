@@ -17,6 +17,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
 import { useCart } from '../context/CartContext';
+import { supabase } from '../lib/supabase';
 import { ambilSemuaProduk } from '../lib/produk';
 import { ambilIdTerlaris } from '../lib/penjualan';
 import { ambilRekomendasiSlot } from '../lib/rekomendasi';
@@ -30,9 +31,9 @@ const MENU_MAX = 6;
 const MENU_COLUMNS = 2;
 
 /* Tarik ke atas di dasar halaman untuk pindah ke Menu (seperti ganti chapter di Webtoon) */
-const PULL_THRESHOLD = 80;   // iOS: jarak tarik melewati ujung bawah (pt) sebelum "siap pindah"
-const ANDROID_FLICK = 0.35;  // Android: kecepatan geser ke atas saat sudah di dasar (Android tidak melaporkan overscroll)
-const DASAR_TOLERANSI = 4;   // selisih px yang masih dianggap "sudah di dasar"
+const PULL_THRESHOLD = 80;
+const ANDROID_FLICK = 0.35;
+const DASAR_TOLERANSI = 4;
 
 /* Warna band Recommended for You (teks pakai coklat tua, kontras 7:1 di atas oranye ini) */
 const NEW_ORANGE = '#F59A2B';
@@ -47,6 +48,114 @@ function acak(list) {
   return arr;
 }
 
+function tokenKonten(produk) {
+  const teks = `${produk?.name || produk?.nama || ''} ${produk?.category || produk?.kategori || ''} ${produk?.description || produk?.deskripsi || ''}`
+    .toLowerCase();
+  return new Set(teks.match(/[a-z0-9]+/g) || []);
+}
+
+function kemiripanKonten(a, b) {
+  if (!a || !b) return 0;
+  let skor = 0;
+  const katA = String(a.category || a.kategori || '').toLowerCase();
+  const katB = String(b.category || b.kategori || '').toLowerCase();
+  if (katA && katB && katA === katB) skor += 2;
+
+  const setA = tokenKonten(a);
+  const setB = tokenKonten(b);
+  let irisan = 0;
+  setA.forEach((tok) => {
+    if (tok.length > 2 && setB.has(tok)) irisan += 1;
+  });
+  return skor + irisan * 0.5;
+}
+
+function stokAda(produk) {
+  const raw = produk?.stok ?? produk?.stock ?? produk?.jumlah_stok;
+  return raw === undefined || raw === null || Number(raw) > 0;
+}
+
+/* Susun 6 slot: item acuan riwayat + produk serupa, sering dibeli bersama, dan eksplorasi */
+function susunRekomendasiLokal(produkList, riwayatUser, larisIds) {
+  const tersedia = (produkList || []).filter(stokAda);
+  if (tersedia.length === 0) return [];
+
+  const olehId = new Map(tersedia.map((p) => [String(p.id), p]));
+  const riwayatUrut = [...(riwayatUser || [])]
+    .filter((r) => olehId.has(String(r.product_id)))
+    .sort((a, b) => (Date.parse(b.created_at || '') || 0) - (Date.parse(a.created_at || '') || 0));
+
+  const pernahSentuh = new Set(riwayatUrut.map((r) => String(r.product_id)));
+  const refUtama = riwayatUrut.length > 0 ? olehId.get(String(riwayatUrut[0].product_id)) : tersedia[0];
+
+  const terpakai = new Set();
+  const hasil = [];
+
+  const dorong = (item, alasan) => {
+    if (!item) return;
+    const pid = String(item.id);
+    if (terpakai.has(pid)) return;
+    terpakai.add(pid);
+    hasil.push({ ...item, alasan });
+  };
+
+  // Sertakan produk referensi utama dari riwayat jika ada
+  if (riwayatUrut.length > 0 && refUtama) {
+    dorong(refUtama, `Berdasarkan riwayat belanjamu (${refUtama.name}).`);
+  }
+
+  // Slot serupa dengan produk referensi utama
+  const kandidatSerupa = tersedia
+    .filter((p) => String(p.id) !== String(refUtama?.id))
+    .map((p) => ({
+      item: p,
+      sim: kemiripanKonten(refUtama, p) + (larisIds.includes(String(p.id)) ? 0.25 : 0),
+    }))
+    .sort((a, b) => b.sim - a.sim);
+
+  const targetSerupa = riwayatUrut.length > 0 ? 3 : 4;
+  for (let i = 0; i < targetSerupa && i < kandidatSerupa.length; i += 1) {
+    const { item } = kandidatSerupa[i];
+    const alasan = riwayatUrut.length > 0
+      ? `Mirip ${refUtama.name} dari riwayatmu.`
+      : `Pilihan populer kategori ${item.category || item.kategori || 'menu'}.`;
+    dorong(item, alasan);
+  }
+
+  // Slot sering dibeli bersama
+  const kandidatBersama =
+    larisIds.map((id) => olehId.get(String(id))).filter((p) => p && !terpakai.has(String(p.id)))[0]
+    || tersedia.find((p) => !terpakai.has(String(p.id)));
+
+  if (kandidatBersama) {
+    dorong(
+      kandidatBersama,
+      riwayatUrut.length > 0
+        ? `Sering dipesan beriringan dengan ${refUtama.name}.`
+        : 'Sering dibeli bersama menu favorit.',
+    );
+  }
+
+  // Slot eksplorasi
+  const kandidatEksplorasi =
+    tersedia.find((p) => !terpakai.has(String(p.id)) && !pernahSentuh.has(String(p.id)))
+    || tersedia.find((p) => !terpakai.has(String(p.id)));
+
+  if (kandidatEksplorasi) {
+    dorong(
+      kandidatEksplorasi,
+      `Eksplorasi menu baru: ${kandidatEksplorasi.name}.`,
+    );
+  }
+
+  for (const p of tersedia) {
+    if (hasil.length >= 6) break;
+    dorong(p, 'Cocok untuk melengkapi pesananmu.');
+  }
+
+  return hasil.slice(0, 6);
+}
+
 /* ----------------------------- Static dummy data ----------------------------- */
 const categories = [
   { id: '1', name: 'Bread', icon: 'barley' },
@@ -58,7 +167,6 @@ const IMG_CROISSANT = 'https://images.unsplash.com/photo-1555507036-ab1f4038808a
 const IMG_BREAD = 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=1000&q=80';
 const IMG_TART = 'https://images.unsplash.com/photo-1519915028121-7d3463d20b13?w=1000&q=80';
 
-/* Slide carousel di Home (isi informasi, silakan ganti teksnya) */
 const heroSlides = [
   {
     id: 'h1',
@@ -141,26 +249,36 @@ export default function HomeScreen({ navigation }) {
   const [memuat, setMemuat] = useState(true);
   const [idTerlaris, setIdTerlaris] = useState([]);
   const [idRekomendasi, setIdRekomendasi] = useState([]);
+  const [riwayatUser, setRiwayatUser] = useState([]);
 
   useFocusEffect(
     useCallback(() => {
       let aktif = true;
       (async () => {
         try {
-          const [data, idLaris, idRek] = await Promise.all([
+          const { data: authData } = await supabase.auth.getUser();
+          const userId = authData?.user?.id;
+
+          const [data, idLaris, idRek, rowsPenjualan] = await Promise.all([
             ambilSemuaProduk(),
             ambilIdTerlaris(6).catch(() => []),
-            ambilRekomendasiSlot(6).catch((e) => {
-              // Jangan diam-diam: biar kelihatan di log Metro kalau rekomendasi gagal dimuat
-              console.warn('[rekomendasi] gagal dimuat:', e?.message || e);
-              return [];
-            }),
+            ambilRekomendasiSlot(6).catch(() => []),
+            userId
+              ? supabase
+                  .from('penjualan')
+                  .select('product_id, created_at')
+                  .eq('user_id', userId)
+                  .order('created_at', { ascending: false })
+                  .limit(50)
+                  .then(({ data: rows }) => rows || [])
+                  .catch(() => [])
+              : Promise.resolve([]),
           ]);
           if (aktif) {
             setProdukBaru(data);
             setIdTerlaris(idLaris);
             setIdRekomendasi(idRek);
-            if (__DEV__) console.log('[rekomendasi] id dari database:', idRek.length, idRek);
+            setRiwayatUser(rowsPenjualan);
           }
         } catch (e) {
           // gagal memuat: daftar dibiarkan kosong
@@ -172,8 +290,6 @@ export default function HomeScreen({ navigation }) {
     }, []),
   );
 
-  // Gacha menu: diundi sekali saat Home dibuka (mis. setelah login), jadi tidak berubah
-  // tiap kali kembali dari halaman detail atau saat toast muncul.
   const [idMenu, setIdMenu] = useState([]);
   useEffect(() => {
     if (idMenu.length === 0 && produkBaru.length > 0) {
@@ -181,7 +297,6 @@ export default function HomeScreen({ navigation }) {
     }
   }, [produkBaru, idMenu.length]);
 
-  // Kocok ulang menu: grid memudar, isinya diundi lagi, lalu muncul kembali dari bawah
   const menuFade = useRef(new Animated.Value(1)).current;
   const kocokMenu = () => {
     if (produkBaru.length === 0) return;
@@ -205,15 +320,17 @@ export default function HomeScreen({ navigation }) {
     [idTerlaris, produkBaru],
   );
 
-  const rekomendasi = useMemo(
-    () => idRekomendasi
+  const rekomendasi = useMemo(() => {
+    if (produkBaru.length === 0) return [];
+    const lokal = susunRekomendasiLokal(produkBaru, riwayatUser, idTerlaris);
+    if (lokal.length > 0) return lokal;
+    return idRekomendasi
       .map(({ id, alasan }) => {
         const produk = produkBaru.find((p) => String(p.id) === id);
         return produk ? { ...produk, alasan } : null;
       })
-      .filter(Boolean),
-    [idRekomendasi, produkBaru],
-  );
+      .filter(Boolean);
+  }, [produkBaru, riwayatUser, idTerlaris, idRekomendasi]);
 
   const handleAdd = (item) => {
     addToCart(item);
@@ -226,14 +343,13 @@ export default function HomeScreen({ navigation }) {
   const H_PADDING = 20;
   const MENU_GAP = 14;
   const menuCardWidth = (width - H_PADDING * 2 - MENU_GAP * (MENU_COLUMNS - 1)) / MENU_COLUMNS;
-  // Terbaru dulu: urut dari waktu produk ditambahkan admin (created_at)
+
   const newArrivalsData = useMemo(() => {
     const waktu = (p) => Date.parse(p.createdAt || p.created_at || '') || 0;
     return [...produkBaru].sort((a, b) => waktu(b) - waktu(a)).slice(0, 6);
   }, [produkBaru]);
 
-  // Tarik ke atas di dasar halaman -> buka Menu.
-  const [pullState, setPullState] = useState('idle'); // 'idle' | 'pulling' | 'ready'
+  const [pullState, setPullState] = useState('idle');
   const pullRef = useRef('idle');
   const mulaiDiDasar = useRef(false);
   const sudahPindah = useRef(false);
@@ -260,7 +376,6 @@ export default function HomeScreen({ navigation }) {
     if (!splashTo('MENU', () => navigation.navigate('Menu'))) sudahPindah.current = false;
   }, [navigation, setPull]);
 
-  // >0 artinya sudah ditarik melewati ujung bawah (hanya iOS yang melaporkan nilai positif)
   const jarakDariDasar = (e) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
     return contentOffset.y + layoutMeasurement.height - contentSize.height;
@@ -269,7 +384,6 @@ export default function HomeScreen({ navigation }) {
   const handleScroll = (e) => {
     const d = jarakDariDasar(e);
     if (Platform.OS !== 'ios') {
-      // Android: sembunyikan penanda kalau pengguna menggulir menjauh dari dasar
       if (d < -DASAR_TOLERANSI) setPull('idle');
       return;
     }
@@ -297,12 +411,10 @@ export default function HomeScreen({ navigation }) {
 
   const renderHeader = () => (
     <View>
-      {/* Menutup celah saat layar ditarik ke bawah di iOS */}
       <View
         pointerEvents="none"
         style={{ position: 'absolute', top: -800, left: 0, right: 0, height: 800, backgroundColor: creamPalette(isDark).base }}
       />
-      {/* 1. Hero: foto roti + krim menetes (header & carousel jadi satu) */}
       <GlazedHero
         width={width}
         slides={heroSlides}
@@ -313,7 +425,6 @@ export default function HomeScreen({ navigation }) {
         onOpenCart={() => navigation.navigate('Cart')}
       />
 
-      {/* 3. Categories */}
       <View style={styles.categoryContainer}>
         {categories.map((cat) => (
           <MeltView key={cat.id} style={styles.categoryMelt}>
@@ -333,7 +444,6 @@ export default function HomeScreen({ navigation }) {
         ))}
       </View>
 
-      {/* 3b. Best Sellers (dihitung dari seluruh user) */}
       <Text style={[styles.sectionTitle, styles.sectionSpacing]}>Best Sellers</Text>
       {bestSellers.length > 0 ? (
         <FlatList
@@ -370,7 +480,6 @@ export default function HomeScreen({ navigation }) {
         </Text>
       )}
 
-      {/* 4. Recommended for You (hasil AI, khusus per user): section unggulan, diberi band oranye */}
       {rekomendasi.length > 0 && (
         <View style={styles.newBand}>
           <View style={styles.newCircleBig} pointerEvents="none" />
@@ -419,7 +528,6 @@ export default function HomeScreen({ navigation }) {
         </View>
       )}
 
-      {/* 5. New Arrivals */}
       <View style={[styles.sectionHeader, styles.sectionSpacing]}>
         <Text style={styles.sectionTitle}>New Arrivals</Text>
         <TouchableOpacity
@@ -467,7 +575,6 @@ export default function HomeScreen({ navigation }) {
         <Text style={styles.emptyText}>Belum ada produk baru.</Text>
       )}
 
-      {/* 6. Menu: 6 produk acak (gacha), dua kolom berselang-seling, bisa dikocok ulang */}
       <View style={[styles.sectionHeader, styles.sectionSpacing]}>
         <Text style={styles.sectionTitle}>Menu</Text>
         <View style={styles.menuActions}>
@@ -476,10 +583,10 @@ export default function HomeScreen({ navigation }) {
             onPress={kocokMenu}
             activeOpacity={0.8}
             accessibilityRole="button"
-            accessibilityLabel="Kocok ulang menu pilihan"
+            accessibilityLabel="Acak ulang menu pilihan"
           >
             <Ionicons name="shuffle" size={15} color={theme.primary} />
-            <Text style={styles.shuffleText}>Kocok</Text>
+            <Text style={styles.shuffleText}>Acak</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.viewAllBtn}
@@ -533,7 +640,6 @@ export default function HomeScreen({ navigation }) {
         <Text style={styles.emptyText}>Belum ada produk.</Text>
       )}
 
-      {/* 7. Footer oven */}
       <OvenFooter isDark={isDark} onOpenMenu={() => splashTo('MENU', () => navigation.navigate('Menu'))} />
     </View>
   );
@@ -557,7 +663,6 @@ export default function HomeScreen({ navigation }) {
         contentContainerStyle={{ paddingBottom: 0 }}
       />
 
-      {/* Penanda tarik: hanya muncul saat ditarik di dasar halaman, seperti ganti chapter di Webtoon */}
       {pullState !== 'idle' && (
         <View style={[styles.pullPill, { bottom: 90 + insets.bottom }]} pointerEvents="none">
           <Ionicons name={pullState === 'ready' ? 'arrow-up-circle' : 'chevron-up'} size={20} color={theme.primary} />

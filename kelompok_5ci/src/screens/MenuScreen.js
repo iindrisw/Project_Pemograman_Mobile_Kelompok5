@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   StyleSheet,
   Text,
@@ -10,6 +10,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
+  Animated,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,28 +32,63 @@ const norm = (s) => String(s || '').toLowerCase().trim().replace(/ies$/, 'y').re
 function GridCard({ item, width, onAdd, onPress }) {
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const [baruDitambah, setBaruDitambah] = useState(false);
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const timerRef = useRef(null);
+
+  useEffect(() => () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+  }, []);
+
+  const picuAnimasi = () => {
+    scaleAnim.setValue(0.92);
+    Animated.spring(scaleAnim, {
+      toValue: 1,
+      friction: 5,
+      tension: 180,
+      useNativeDriver: true,
+    }).start();
+
+    setBaruDitambah(true);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setBaruDitambah(false), 900);
+  };
+
+  const handlePressAdd = () => {
+    const masuk = onAdd(item);
+    if (masuk !== false) {
+      picuAnimasi();
+    }
+  };
 
   return (
     <MeltView style={{ width }}>
-    <TouchableOpacity
-      style={[styles.card, styles.cardIsi]}
-      activeOpacity={0.9}
-      onPress={() => onPress(item)}
-      accessibilityRole="button"
-      accessibilityLabel={`${item.name}, ${item.price}. View details`}
-    >
-      <Image source={{ uri: item.image }} style={styles.cardImage} resizeMode="cover" />
-      <Text style={styles.cardName} numberOfLines={2}>{item.name}</Text>
-      <Text style={styles.cardPrice}>{item.price}</Text>
       <TouchableOpacity
-        style={styles.addBtn}
-        onPress={() => onAdd(item)}
-        activeOpacity={0.85}
-        accessibilityLabel={`Add ${item.name} to cart`}
+        style={[styles.card, styles.cardIsi]}
+        activeOpacity={0.9}
+        onPress={() => onPress(item)}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.name}, ${item.price}. View details`}
       >
-        <Text style={styles.addBtnText}>Add to Cart</Text>
+        <Image source={{ uri: item.image }} style={styles.cardImage} resizeMode="cover" />
+        <Text style={styles.cardName} numberOfLines={2}>{item.name}</Text>
+        <Text style={styles.cardPrice} numberOfLines={1} adjustsFontSizeToFit>{item.price}</Text>
+        <Animated.View style={{ width: '100%', transform: [{ scale: scaleAnim }] }}>
+          <TouchableOpacity
+            style={[styles.addBtn, baruDitambah && styles.addBtnAdded]}
+            onPress={handlePressAdd}
+            activeOpacity={0.85}
+            accessibilityLabel={`Add ${item.name} to cart`}
+          >
+            {baruDitambah && (
+              <Ionicons name="checkmark" size={15} color={theme.onPrimary} />
+            )}
+            <Text style={styles.addBtnText}>
+              {baruDitambah ? 'Added' : 'Add to Cart'}
+            </Text>
+          </TouchableOpacity>
+        </Animated.View>
       </TouchableOpacity>
-    </TouchableOpacity>
     </MeltView>
   );
 }
@@ -106,15 +142,17 @@ export default function MenuScreen({ navigation, route }) {
   // Logika Cart global
   const { addToCart } = useCart();
 
-  const H_PADDING = 24;
-  const GAP = 12;
+  const H_PADDING = 20;
+  const GAP = 14;
   const numColumns = width >= 900 ? 4 : 2;
   const cardWidth = (width - H_PADDING * 2 - GAP * (numColumns - 1)) / numColumns;
 
   const handleAdd = (item) => {
-    if (addToCart(item)) {
-      Alert.alert('Berhasil', `${item.name} ditambahkan ke keranjang!`);
+    const berhasil = addToCart(item);
+    if (!berhasil) {
+      Alert.alert('Gagal', 'Produk tidak bisa ditambahkan ke keranjang.');
     }
+    return berhasil;
   };
 
   const openDetail = (item) => navigation.navigate('ProductDetail', { item });
@@ -267,11 +305,11 @@ const createStyles = (t) => StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 8,
   },
-  title: { fontSize: 26, fontWeight: 'bold', color: t.text },
+  title: { fontSize: 26, fontWeight: '800', color: t.text },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   actionBtn: {
     width: 38,
@@ -285,7 +323,7 @@ const createStyles = (t) => StyleSheet.create({
   },
 
   categoryContainer: {
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
     marginVertical: 12,
   },
   categoryButton: {
@@ -305,65 +343,71 @@ const createStyles = (t) => StyleSheet.create({
   },
   categoryText: {
     color: t.textMuted,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   categoryTextActive: {
     color: t.onPrimary,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 
   subHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
     marginTop: 14,
     marginBottom: 16,
   },
-  subTitle: { fontSize: 19, fontWeight: 'bold', color: t.text },
+  subTitle: { fontSize: 22, fontWeight: 'bold', color: t.text },
   count: { fontSize: 14, color: t.textMuted },
 
   cardIsi: { width: '100%', flexGrow: 1 },
   card: {
     backgroundColor: t.card || t.surface,
-    borderRadius: 16,
+    borderRadius: 20,
     padding: 12,
-    elevation: 2,
+    elevation: 3,
     shadowColor: t.shadow || '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
   },
   cardImage: {
     width: '100%',
-    aspectRatio: 1.15,
-    borderRadius: 12,
+    height: 128,
+    borderRadius: 14,
     marginBottom: 10,
   },
   cardName: {
     fontSize: 14,
-    fontWeight: 'bold',
+    fontWeight: '700',
     color: t.text,
     lineHeight: 19,
     minHeight: 38,
   },
   cardPrice: {
-    fontSize: 13,
-    color: t.textMuted,
+    fontSize: 15,
+    fontWeight: '800',
+    color: t.primary,
     marginTop: 4,
-    marginBottom: 12,
+    marginBottom: 10,
   },
   addBtn: {
     width: '100%',
     paddingVertical: 9,
-    borderRadius: 10,
+    borderRadius: 12,
     backgroundColor: t.primary,
+    flexDirection: 'row',
+    gap: 5,
     justifyContent: 'center',
     alignItems: 'center',
   },
+  addBtnAdded: {
+    opacity: 0.9,
+  },
   addBtnText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     color: t.onPrimary,
   },
 
@@ -402,4 +446,4 @@ const createStyles = (t) => StyleSheet.create({
     color: t.primary,
     fontSize: 9,
   },
-});
+});
