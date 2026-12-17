@@ -50,6 +50,7 @@ File instalasi (`.apk`) diperoleh dari hasil *build* Android pada Expo Applicati
 - File APK: `dapur-chikara.apk` *(isi nama file lengkap & tanggal build dari Expo Dashboard)*
 - Versi: `1.0.0` 
 - Perangkat yang diuji: Perangkat Android (Infinix Note 40 via `scrcpy`) / Emulator Android (Waydroid / BlueStacks)
+<img width="720" height="1600" alt="WhatsApp Image 2026-12-17 at 06 45 11" src="https://github.com/user-attachments/assets/8d05718c-486b-46b8-a7d8-b3a7dae6f0b8" />
 
 ## 3. Akun & Peran
 
