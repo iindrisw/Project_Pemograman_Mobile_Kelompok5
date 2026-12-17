@@ -184,7 +184,7 @@ Aplikasi Dapur Chikara memiliki dua peran utama yang dibedakan berdasarkan akun 
 
 | Versi | Tanggal | Perubahan |
 | ----- | ------- | --------- |
-| 1.0.0 | 16 Desember 2026 | Rilis awal dokumentasi User Guide Dapur Chikara: mencakup alur Splash/Onboarding, Autentikasi & Peran, Katalog & New Arrivals, Pencarian/Filter Menu, Keranjang/Alamat/Saldo/Checkout, Dark Mode, Manajemen Produk Admin, serta Fitur Rekomendasi Produk & Fallback. |
+| 1.0.0 | 15 Desember 2026 | Rilis awal dokumentasi User Guide Dapur Chikara: mencakup alur Splash/Onboarding, Autentikasi & Peran, Katalog & New Arrivals, Pencarian/Filter Menu, Keranjang/Alamat/Saldo/Checkout, Dark Mode, Manajemen Produk Admin, serta Fitur Rekomendasi Produk & Fallback. |
 
 > Aturan: setiap build baru (naik versi) wajib memeriksa ulang panduan ini
 > — langkah, screenshot, dan changelog diperbarui bersamaan dengan rilis.
