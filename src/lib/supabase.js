@@ -2,22 +2,33 @@ import { Platform } from 'react-native';
 import { createClient } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Nilai diambil dari file .env di root project (bukan ditulis langsung di kode).
+// Ambil konfigurasi dari .env
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.EXPO_PUBLIC_SUPABASE_KEY;
 
 if (!supabaseUrl || !supabaseKey) {
   console.warn(
     '[supabase] EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_KEY belum terbaca. ' +
-      'Pastikan file bernama ".env" ada di root project, lalu jalankan: npx expo start -c',
+      'Pastikan file .env ada di root project.',
   );
 }
 
 export const supabase = createClient(supabaseUrl, supabaseKey, {
   auth: {
-    storage: AsyncStorage,              // session disimpan, jadi tidak logout saat aplikasi ditutup
+    // Native Android/iOS menggunakan AsyncStorage.
+    // Web menggunakan storage bawaan browser.
+    ...(Platform.OS !== 'web' && {
+      storage: AsyncStorage,
+    }),
+
+    // OAuth menggunakan PKCE.
+    flowType: 'pkce',
+
     autoRefreshToken: true,
     persistSession: true,
-    detectSessionInUrl: Platform.OS === 'web', // aktif di Web agar token OAuth Google di URL terbaca
+
+    // URL callback diproses otomatis oleh Supabase pada Web.
+    // Pada Android/iOS kita proses secara manual.
+    detectSessionInUrl: Platform.OS === 'web',
   },
 });

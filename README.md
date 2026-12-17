@@ -53,6 +53,10 @@ Buka halaman proyek di expo.dev, ambil QR atau link update, lalu simpan sebagai 
 
 Profil `preview` menghasilkan APK untuk instalasi langsung; ini bukan publikasi ke Play Store. File `.env` lokal tidak diunggah.
 
+QR untuk membuka halaman unduh APK preview saat ini:
+
+![QR unduh APK Android](docs/qr-apk-android.png)
+
 ## Struktur singkat
 ```
 src/screens   layar aplikasi

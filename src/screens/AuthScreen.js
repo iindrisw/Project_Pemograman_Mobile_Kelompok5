@@ -1,3 +1,4 @@
+
 import React, { useState, useMemo, useRef } from 'react';
 import {
   ActivityIndicator,
@@ -24,7 +25,6 @@ WebBrowser.maybeCompleteAuthSession();
 
 const breadImage = require('../../assets/splash_screen/logo_spl_s.png');
 
-// Alert.alert tidak selalu tampil di web, jadi pakai window.alert di web.
 const notify = (title, message) => {
   if (Platform.OS === 'web') {
     window.alert(`${title}\n\n${message}`);
@@ -33,32 +33,42 @@ const notify = (title, message) => {
   }
 };
 
-// Supabase Auth butuh email, sedangkan form memakai username.
-const usernameToEmail = (username) => `${username.trim().toLowerCase()}@dapurchikara.app`;
+const usernameToEmail = (username) =>
+  `${username.trim().toLowerCase()}@dapurchikara.app`;
 
-// Terjemahkan pesan error Supabase yang umum supaya lebih jelas.
 const friendlyError = (message = '', isLogin) => {
   const m = message.toLowerCase();
-  if (m.includes('invalid login credentials')) return 'Username atau password salah.';
-  if (m.includes('already registered') || m.includes('already been registered')) {
+
+  if (m.includes('invalid login credentials'))
+    return 'Username atau password salah.';
+
+  if (
+    m.includes('already registered') ||
+    m.includes('already been registered')
+  ) {
     return 'Username sudah dipakai. Coba username lain.';
   }
+
   if (m.includes('email not confirmed')) {
     return 'Akun belum terkonfirmasi. Matikan "Confirm email" di dashboard Supabase.';
   }
+
   if (m.includes('network') || m.includes('failed to fetch')) {
     return 'Tidak bisa terhubung ke server. Cek koneksi internet kamu.';
   }
+
   return message || (isLogin ? 'Login gagal.' : 'Pendaftaran gagal.');
 };
 
 /* ------------------------------- Validasi form ------------------------------- */
+
 const validate = (values, isLogin) => {
   const errors = {};
   const username = values.username.trim();
 
   if (!username) errors.username = 'Enter your username.';
-  else if (username.length < 3) errors.username = 'Username must be at least 3 characters.';
+  else if (username.length < 3)
+    errors.username = 'Username must be at least 3 characters.';
   else if (!/^[A-Za-z0-9_.]+$/.test(username)) {
     errors.username = 'Use letters, numbers, dots or underscores only.';
   }
@@ -74,13 +84,15 @@ const validate = (values, isLogin) => {
 
   if (!isLogin) {
     if (!values.confirm) errors.confirm = 'Confirm your password.';
-    else if (values.confirm !== values.password) errors.confirm = 'Passwords don’t match.';
+    else if (values.confirm !== values.password)
+      errors.confirm = 'Passwords don’t match.';
   }
 
   return errors;
 };
 
 /* Input dengan label, pesan error, dan tombol tampil/sembunyi password */
+
 const AuthInput = React.forwardRef(function AuthInput(
   { label, error, secure, styles, colors, style, ...inputProps },
   ref,
@@ -90,6 +102,7 @@ const AuthInput = React.forwardRef(function AuthInput(
   return (
     <View style={style}>
       <Text style={styles.label}>{label}</Text>
+
       <View style={[styles.inputWrap, !!error && styles.inputError]}>
         <TextInput
           ref={ref}
@@ -100,6 +113,7 @@ const AuthInput = React.forwardRef(function AuthInput(
           accessibilityLabel={label}
           {...inputProps}
         />
+
         {secure && (
           <TouchableOpacity
             onPress={() => setHidden((h) => !h)}
@@ -115,6 +129,7 @@ const AuthInput = React.forwardRef(function AuthInput(
           </TouchableOpacity>
         )}
       </View>
+
       {!!error && <Text style={styles.errorText}>{error}</Text>}
     </View>
   );
@@ -124,44 +139,73 @@ export default function AuthScreen({ navigation, mode }) {
   const { theme } = useTheme();
   const colors = useMemo(() => makeColors(theme), [theme]);
   const styles = useMemo(() => createStyles(colors), [colors]);
+
   const isLogin = mode === 'login';
-  const [values, setValues] = useState({ username: '', password: '', confirm: '' });
+
+  const [values, setValues] = useState({
+    username: '',
+    password: '',
+    confirm: '',
+  });
+
   const [touched, setTouched] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+
   const passwordRef = useRef(null);
   const confirmRef = useRef(null);
 
-  const errors = useMemo(() => validate(values, isLogin), [values, isLogin]);
-  const showError = (field) => (submitted || touched[field]) && errors[field];
+  const errors = useMemo(
+    () => validate(values, isLogin),
+    [values, isLogin],
+  );
 
-  const setField = (field) => (text) => setValues((v) => ({ ...v, [field]: text }));
-  const markTouched = (field) => () => setTouched((t) => ({ ...t, [field]: true }));
+  const showError = (field) =>
+    (submitted || touched[field]) && errors[field];
+
+  const setField = (field) => (text) =>
+    setValues((v) => ({ ...v, [field]: text }));
+
+  const markTouched = (field) => () =>
+    setTouched((t) => ({ ...t, [field]: true }));
 
   const goHome = () =>
-    navigation.dispatch(CommonActions.reset({ index: 0, routes: [{ name: 'Home' }] }));
+    navigation.dispatch(
+      CommonActions.reset({
+        index: 0,
+        routes: [{ name: 'Home' }],
+      }),
+    );
+
+  /* ------------------------------- Login / Register ------------------------------- */
 
   const handleSubmit = async () => {
     setSubmitted(true);
+
     if (Object.keys(errors).length > 0 || loading) return;
 
     const username = values.username.trim().toLowerCase();
     const email = usernameToEmail(username);
 
     setLoading(true);
+
     try {
       if (isLogin) {
         const { error } = await supabase.auth.signInWithPassword({
           email,
           password: values.password,
         });
+
         if (error) throw error;
       } else {
         const { data, error } = await supabase.auth.signUp({
           email,
           password: values.password,
-          options: { data: { username } },
+          options: {
+            data: { username },
+          },
         });
+
         if (error) throw error;
 
         if (!data.session) {
@@ -172,66 +216,108 @@ export default function AuthScreen({ navigation, mode }) {
           return;
         }
       }
+
       goHome();
     } catch (e) {
-      notify(isLogin ? 'Login gagal' : 'Daftar gagal', friendlyError(e.message, isLogin));
+      notify(
+        isLogin ? 'Login gagal' : 'Daftar gagal',
+        friendlyError(e.message, isLogin),
+      );
     } finally {
       setLoading(false);
     }
   };
 
+  /* ------------------------------- Google OAuth ------------------------------- */
+
   const handleGoogleLogin = async () => {
     if (loading) return;
+
     setLoading(true);
+
     try {
-      const redirectTo = Platform.OS === 'web'
-        ? window.location.origin
-        : makeRedirectUri();
+      // Redirect Web dan APK dibuat berbeda.
+      const redirectTo =
+        Platform.OS === 'web'
+          ? window.location.origin
+          : makeRedirectUri({
+              scheme: 'chikarabakery',
+              path: 'auth/callback',
+            });
 
-      // Di Web, biarkan Supabase menangani redirect browser secara langsung
-      if (Platform.OS === 'web') {
-        const { error } = await supabase.auth.signInWithOAuth({
-          provider: 'google',
-          options: {
-            redirectTo,
-          },
-        });
-        if (error) throw error;
-        return;
-      }
-
-      // Di Android / iOS, buka AuthSession in-app browser
+      // Meminta URL autentikasi Google dari Supabase.
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
           redirectTo,
-          skipBrowserRedirect: true,
+          skipBrowserRedirect: Platform.OS !== 'web',
         },
       });
+
       if (error) throw error;
 
-      const res = await WebBrowser.openAuthSessionAsync(data?.url, redirectTo);
-      if (res.type === 'success' && res.url) {
-        const fragment = res.url.split('#')[1] || res.url.split('?')[1] || '';
-        const params = new URLSearchParams(fragment);
-        const access_token = params.get('access_token');
-        const refresh_token = params.get('refresh_token');
-
-        if (access_token && refresh_token) {
-          const { error: sessionError } = await supabase.auth.setSession({
-            access_token,
-            refresh_token,
-          });
-          if (sessionError) throw sessionError;
-          goHome();
-        }
+      // Web: biarkan browser menangani redirect.
+      if (Platform.OS === 'web') {
+        return;
       }
+
+      if (!data?.url) {
+        throw new Error('URL login Google tidak ditemukan.');
+      }
+
+      // Android / iOS: buka halaman Google.
+      const result = await WebBrowser.openAuthSessionAsync(
+        data.url,
+        redirectTo,
+      );
+
+      // Pengguna membatalkan login.
+      if (result.type !== 'success' || !result.url) {
+        return;
+      }
+
+      // Ambil callback URL.
+      const callbackUrl = new URL(result.url);
+
+      // Periksa error dari OAuth.
+      const oauthError =
+        callbackUrl.searchParams.get('error_description') ||
+        callbackUrl.searchParams.get('error');
+
+      if (oauthError) {
+        throw new Error(oauthError);
+      }
+
+      // Ambil authorization code (PKCE).
+      const code = callbackUrl.searchParams.get('code');
+
+      if (!code) {
+        throw new Error(
+          'Authorization code tidak ditemukan pada callback Google.',
+        );
+      }
+
+      // Tukarkan authorization code menjadi session Supabase.
+      const { error: sessionError } =
+        await supabase.auth.exchangeCodeForSession(code);
+
+      if (sessionError) throw sessionError;
+
+      // Login berhasil.
+      goHome();
+
     } catch (e) {
-      notify('Login Google gagal', e?.message || 'Terjadi kesalahan saat masuk dengan Google.');
+      notify(
+        'Login Google gagal',
+        e?.message ||
+          'Terjadi kesalahan saat masuk dengan Google.',
+      );
     } finally {
-      if (Platform.OS !== 'web') setLoading(false);
+      setLoading(false);
     }
   };
+
+  /* ------------------------------- Tampilan ------------------------------- */
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
@@ -254,6 +340,7 @@ export default function AuthScreen({ navigation, mode }) {
                 />
                 <Text style={styles.brandName}>Dapur Chikara</Text>
               </View>
+
               <TouchableOpacity
                 onPress={() => navigation.goBack()}
                 activeOpacity={0.7}
@@ -271,8 +358,13 @@ export default function AuthScreen({ navigation, mode }) {
 
             <View style={styles.hero}>
               <View style={styles.imageFrame}>
-                <Image source={breadImage} style={styles.heroImage} resizeMode="contain" />
+                <Image
+                  source={breadImage}
+                  style={styles.heroImage}
+                  resizeMode="contain"
+                />
               </View>
+
               <View style={styles.heroBadge}>
                 <MaterialCommunityIcons
                   name="food-croissant"
@@ -282,7 +374,10 @@ export default function AuthScreen({ navigation, mode }) {
               </View>
             </View>
 
-            <Text style={styles.title}>{isLogin ? 'Welcome back' : 'Welcome'}</Text>
+            <Text style={styles.title}>
+              {isLogin ? 'Welcome back' : 'Welcome'}
+            </Text>
+
             <Text style={styles.subtitle}>
               Your daily dose of freshly baked happiness.
             </Text>
@@ -295,10 +390,13 @@ export default function AuthScreen({ navigation, mode }) {
                 accessibilityRole="button"
                 accessibilityState={{ selected: isLogin }}
               >
-                <Text style={[styles.tabText, isLogin && styles.activeTabText]}>
+                <Text
+                  style={[styles.tabText, isLogin && styles.activeTabText]}
+                >
                   Login
                 </Text>
               </TouchableOpacity>
+
               <TouchableOpacity
                 style={[styles.tab, !isLogin && styles.activeTab]}
                 onPress={() => navigation.navigate('Signup')}
@@ -306,7 +404,9 @@ export default function AuthScreen({ navigation, mode }) {
                 accessibilityRole="button"
                 accessibilityState={{ selected: !isLogin }}
               >
-                <Text style={[styles.tabText, !isLogin && styles.activeTabText]}>
+                <Text
+                  style={[styles.tabText, !isLogin && styles.activeTabText]}
+                >
                   Register
                 </Text>
               </TouchableOpacity>
@@ -338,7 +438,11 @@ export default function AuthScreen({ navigation, mode }) {
                 style={styles.fieldGap}
                 styles={styles}
                 colors={colors}
-                placeholder={isLogin ? 'Enter your password' : 'At least 8 characters, with a number'}
+                placeholder={
+                  isLogin
+                    ? 'Enter your password'
+                    : 'At least 8 characters, with a number'
+                }
                 value={values.password}
                 onChangeText={setField('password')}
                 onBlur={markTouched('password')}
@@ -346,7 +450,11 @@ export default function AuthScreen({ navigation, mode }) {
                 autoCapitalize="none"
                 textContentType={isLogin ? 'password' : 'newPassword'}
                 returnKeyType={isLogin ? 'done' : 'next'}
-                onSubmitEditing={isLogin ? handleSubmit : () => confirmRef.current?.focus()}
+                onSubmitEditing={
+                  isLogin
+                    ? handleSubmit
+                    : () => confirmRef.current?.focus()
+                }
                 blurOnSubmit={isLogin}
                 editable={!loading}
               />
@@ -373,7 +481,9 @@ export default function AuthScreen({ navigation, mode }) {
               )}
 
               {isLogin && (
-                <Text style={styles.forgotPassword}>Forgot Password?</Text>
+                <Text style={styles.forgotPassword}>
+                  Forgot Password?
+                </Text>
               )}
 
               <TouchableOpacity
@@ -386,7 +496,10 @@ export default function AuthScreen({ navigation, mode }) {
                 disabled={loading}
                 activeOpacity={0.85}
                 accessibilityRole="button"
-                accessibilityState={{ disabled: loading, busy: loading }}
+                accessibilityState={{
+                  disabled: loading,
+                  busy: loading,
+                }}
               >
                 {loading ? (
                   <ActivityIndicator color={colors.onPrimary} />
@@ -404,25 +517,38 @@ export default function AuthScreen({ navigation, mode }) {
               </View>
 
               <TouchableOpacity
-                style={[styles.googleButton, loading && styles.submitButtonDisabled]}
+                style={[
+                  styles.googleButton,
+                  loading && styles.submitButtonDisabled,
+                ]}
                 onPress={handleGoogleLogin}
                 disabled={loading}
                 activeOpacity={0.85}
                 accessibilityRole="button"
                 accessibilityLabel="Lanjutkan dengan Google"
               >
-                <MaterialCommunityIcons name="google" size={18} color={colors.ink} />
-                <Text style={styles.googleButtonText}>Lanjutkan dengan Google</Text>
+                <MaterialCommunityIcons
+                  name="google"
+                  size={18}
+                  color={colors.ink}
+                />
+                <Text style={styles.googleButtonText}>
+                  Lanjutkan dengan Google
+                </Text>
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.footer}>A warm welcome. A fresh start.</Text>
+            <Text style={styles.footer}>
+              A warm welcome. A fresh start.
+            </Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
+
+/* ------------------------------- Warna dan Style ------------------------------- */
 
 const makeColors = (t) => ({
   background: t.background,
@@ -437,217 +563,218 @@ const makeColors = (t) => ({
   danger: t.danger || '#D64545',
 });
 
-const createStyles = (colors) => StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  keyboardView: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    alignItems: 'center',
-    paddingHorizontal: 30,
-  },
-  content: {
-    width: '100%',
-    maxWidth: 440,
-    paddingTop: 10,
-    paddingBottom: 24,
-  },
-  header: {
-    height: 36,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  brand: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  brandName: {
-    color: colors.ink,
-    fontSize: 17,
-    fontWeight: '700',
-  },
-  backButton: {
-    width: 36,
-    height: 36,
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-  },
-  hero: {
-    alignSelf: 'center',
-    width: 154,
-    height: 154,
-    marginTop: 24,
-    marginBottom: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  imageFrame: {
-    width: 146,
-    height: 146,
-    borderRadius: 73,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heroImage: {
-    width: 128,
-    height: 128,
-    borderRadius: 64,
-  },
-  heroBadge: {
-    position: 'absolute',
-    right: 3,
-    bottom: 7,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.paleOrange,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    color: colors.ink,
-    fontSize: 24,
-    lineHeight: 31,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  subtitle: {
-    marginTop: 3,
-    color: colors.muted,
-    fontSize: 11,
-    textAlign: 'center',
-  },
-  tabs: {
-    height: 42,
-    flexDirection: 'row',
-    marginTop: 17,
-    marginBottom: 16,
-    padding: 3,
-    borderRadius: 11,
-    backgroundColor: colors.paleOrange,
-  },
-  tab: {
-    flex: 1,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  activeTab: {
-    backgroundColor: colors.white,
-  },
-  tabText: {
-    color: colors.muted,
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  activeTabText: {
-    color: colors.ink,
-    fontWeight: '700',
-  },
-  form: {
-    width: '100%',
-  },
-  label: {
-    marginBottom: 6,
-    color: colors.ink,
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  fieldGap: {
-    marginTop: 14,
-  },
-  inputWrap: {
-    height: 45,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 13,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 11,
-    backgroundColor: colors.white,
-  },
-  inputField: {
-    flex: 1,
-    height: '100%',
-    color: colors.ink,
-    fontSize: 12,
-  },
-  inputError: {
-    borderColor: colors.danger,
-  },
-  errorText: {
-    marginTop: 5,
-    color: colors.danger,
-    fontSize: 10,
-  },
-  forgotPassword: {
-    alignSelf: 'flex-end',
-    marginTop: 11,
-    color: colors.orange,
-    fontSize: 11,
-  },
-  submitButton: {
-    height: 46,
-    marginTop: 14,
-    borderRadius: 10,
-    backgroundColor: colors.orange,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  submitButtonDisabled: {
-    opacity: 0.6,
-  },
-  registerButton: {
-    marginTop: 22,
-  },
-  submitButtonText: {
-    color: colors.onPrimary,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: 14,
-    gap: 10,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: colors.border,
-  },
-  dividerText: {
-    color: colors.muted,
-    fontSize: 11,
-  },
-  googleButton: {
-    height: 46,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.white,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  googleButtonText: {
-    color: colors.ink,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  footer: {
-    marginTop: 14,
-    color: colors.muted,
-    fontSize: 10,
-    textAlign: 'center',
-  },
-});
+const createStyles = (colors) =>
+  StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    keyboardView: {
+      flex: 1,
+    },
+    scrollContent: {
+      flexGrow: 1,
+      alignItems: 'center',
+      paddingHorizontal: 30,
+    },
+    content: {
+      width: '100%',
+      maxWidth: 440,
+      paddingTop: 10,
+      paddingBottom: 24,
+    },
+    header: {
+      height: 36,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    brand: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    brandName: {
+      color: colors.ink,
+      fontSize: 17,
+      fontWeight: '700',
+    },
+    backButton: {
+      width: 36,
+      height: 36,
+      alignItems: 'flex-end',
+      justifyContent: 'center',
+    },
+    hero: {
+      alignSelf: 'center',
+      width: 154,
+      height: 154,
+      marginTop: 24,
+      marginBottom: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    imageFrame: {
+      width: 146,
+      height: 146,
+      borderRadius: 73,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    heroImage: {
+      width: 128,
+      height: 128,
+      borderRadius: 64,
+    },
+    heroBadge: {
+      position: 'absolute',
+      right: 3,
+      bottom: 7,
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: colors.paleOrange,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    title: {
+      color: colors.ink,
+      fontSize: 24,
+      lineHeight: 31,
+      fontWeight: '700',
+      textAlign: 'center',
+    },
+    subtitle: {
+      marginTop: 3,
+      color: colors.muted,
+      fontSize: 11,
+      textAlign: 'center',
+    },
+    tabs: {
+      height: 42,
+      flexDirection: 'row',
+      marginTop: 17,
+      marginBottom: 16,
+      padding: 3,
+      borderRadius: 11,
+      backgroundColor: colors.paleOrange,
+    },
+    tab: {
+      flex: 1,
+      borderRadius: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    activeTab: {
+      backgroundColor: colors.white,
+    },
+    tabText: {
+      color: colors.muted,
+      fontSize: 12,
+      fontWeight: '500',
+    },
+    activeTabText: {
+      color: colors.ink,
+      fontWeight: '700',
+    },
+    form: {
+      width: '100%',
+    },
+    label: {
+      marginBottom: 6,
+      color: colors.ink,
+      fontSize: 11,
+      fontWeight: '600',
+    },
+    fieldGap: {
+      marginTop: 14,
+    },
+    inputWrap: {
+      height: 45,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 13,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 11,
+      backgroundColor: colors.white,
+    },
+    inputField: {
+      flex: 1,
+      height: '100%',
+      color: colors.ink,
+      fontSize: 12,
+    },
+    inputError: {
+      borderColor: colors.danger,
+    },
+    errorText: {
+      marginTop: 5,
+      color: colors.danger,
+      fontSize: 10,
+    },
+    forgotPassword: {
+      alignSelf: 'flex-end',
+      marginTop: 11,
+      color: colors.orange,
+      fontSize: 11,
+    },
+    submitButton: {
+      height: 46,
+      marginTop: 14,
+      borderRadius: 10,
+      backgroundColor: colors.orange,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    submitButtonDisabled: {
+      opacity: 0.6,
+    },
+    registerButton: {
+      marginTop: 22,
+    },
+    submitButtonText: {
+      color: colors.onPrimary,
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    dividerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginVertical: 14,
+      gap: 10,
+    },
+    dividerLine: {
+      flex: 1,
+      height: 1,
+      backgroundColor: colors.border,
+    },
+    dividerText: {
+      color: colors.muted,
+      fontSize: 11,
+    },
+    googleButton: {
+      height: 46,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.white,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+    },
+    googleButtonText: {
+      color: colors.ink,
+      fontSize: 13,
+      fontWeight: '600',
+    },
+    footer: {
+      marginTop: 14,
+      color: colors.muted,
+      fontSize: 10,
+      textAlign: 'center',
+    },
+  });
