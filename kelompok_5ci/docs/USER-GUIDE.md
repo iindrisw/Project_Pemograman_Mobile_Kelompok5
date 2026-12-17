@@ -93,6 +93,7 @@ Aplikasi Dapur Chikara memiliki dua peran utama yang dibedakan berdasarkan akun 
 - **Tampilan di layar:** Daftar kartu produk berisi foto, nama roti/kue, harga, kontrol pencarian/filter, serta rincian produk.
 - **Bila gagal:** Jika daftar produk tidak muncul, periksa koneksi internet perangkat lalu tarik layar ke bawah (*pull-to-refresh*) atau buka ulang halaman menu.
 <img width="720" height="1600" alt="WhatsApp Image 2026-12-17 at 00 50 41" src="https://github.com/user-attachments/assets/8ecebe0a-d0c1-41f8-88cb-a5c281c4e0b0" />
+<img width="720" height="1600" alt="WhatsApp Image 2026-12-17 at 00 50 41" src="https://github.com/user-attachments/assets/05c431ba-d1b3-45a4-a058-cb2c80cb429d" />
 
 ### 4.2 Keranjang Belanja, Alamat, Saldo & Checkout
 
