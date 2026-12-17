@@ -93,9 +93,10 @@ Aplikasi Dapur Chikara memiliki dua peran utama yang dibedakan berdasarkan akun 
 - **Tampilan di layar:** Daftar kartu produk berisi foto, nama roti/kue, harga, kontrol pencarian/filter, serta rincian produk.
 - **Bila gagal:** Jika daftar produk tidak muncul, periksa koneksi internet perangkat lalu tarik layar ke bawah (*pull-to-refresh*) atau buka ulang halaman menu.
 <img width="720" height="1600" alt="WhatsApp Image 2026-12-17 at 00 50 41" src="https://github.com/user-attachments/assets/8ecebe0a-d0c1-41f8-88cb-a5c281c4e0b0" />
-<img width="720" height="1600" alt="WhatsApp Image 2026-12-17 at 00 50 41" src="https://github.com/user-attachments/assets/05c431ba-d1b3-45a4-a058-cb2c80cb429d" />
+<img width="717" height="1600" alt="WhatsApp Image 2026-12-17 at 08 01 05" src="https://github.com/user-attachments/assets/10ce82c3-d4b1-4260-8aee-0f903b3865f4" />
+<img width="717" height="1600" alt="WhatsApp Image 2026-12-17 at 08 03 22" src="https://github.com/user-attachments/assets/6d6c624c-1c07-4d97-bd2f-12d03b9f963d" />
 
-### 4.2 Keranjang Belanja, Alamat, Saldo & Checkout
+### 4.2 Keranjang Belanja, & Checkout
 
 - **Tujuan fitur:** Mengelola item belanjaan, mengatur alamat pengiriman serta saldo pembayaran, dan menyelesaikan transaksi pemesanan roti/kue.
 - **Prasyarat:** Pengguna sudah masuk ke akun pelanggan dan menambahkan minimal satu produk ke keranjang.
@@ -108,6 +109,7 @@ Aplikasi Dapur Chikara memiliki dua peran utama yang dibedakan berdasarkan akun 
   6. Tunggu hingga layar konfirmasi **Checkout Berhasil** (`CheckoutSuccessScreen.js`) tampil.
 - **Tampilan di layar:** Daftar item keranjang beserta kuantitas, alamat pengiriman terpilih, informasi saldo/total bayar, dan halaman konfirmasi transaksi berhasil.
 - **Bila gagal:** Bila muncul peringatan validasi (misalnya alamat belum dipilih, keranjang kosong, atau saldo tidak mencukupi), lengkapi data alamat atau sesuaikan jumlah pesanan sebelum menekan tombol *Checkout* kembali.
+<img width="717" height="1600" alt="WhatsApp Image 2026-12-17 at 08 04 31" src="https://github.com/user-attachments/assets/6b087562-7209-4131-ae76-40a6e74cd8d6" />
 
 ### 4.3 Pesanan Saya, Riwayat & Bantuan
 
@@ -119,6 +121,7 @@ Aplikasi Dapur Chikara memiliki dua peran utama yang dibedakan berdasarkan akun 
   3. Untuk bantuan penggunaan aplikasi, buka halaman **Bantuan** (`Support.js`) melalui menu profil/pengaturan.
 - **Tampilan di layar:** Kartu riwayat pesanan berdasarkan transaksi yang tersimpan di Supabase serta informasi bantuan pengguna.
 - **Bila gagal:** Bila riwayat pesanan belum muncul setelah *checkout*, periksa koneksi internet lalu muat ulang halaman `MyOrders.js`.
+<img width="717" height="1600" alt="WhatsApp Image 2026-12-17 at 08 06 42" src="https://github.com/user-attachments/assets/12100812-b7b5-4253-ad92-7dc3913e5860" />
 
 ### 4.4 Pengaturan Tema (Dark Mode), Bahasa & Profil Akun
 
@@ -131,6 +134,7 @@ Aplikasi Dapur Chikara memiliki dua peran utama yang dibedakan berdasarkan akun 
   4. Untuk mengakhiri sesi di perangkat, gulir ke bawah pada halaman profil/pengaturan lalu ketuk tombol **Keluar (Logout)** dan konfirmasi.
 - **Tampilan di layar:** Informasi profil pengguna, sakelar *Dark Mode*, modal pengaturan bahasa/sandi, dan tombol keluar akun.
 - **Bila gagal:** Jika perubahan kata sandi atau profil gagal tersimpan, pastikan koneksi internet stabil dan kata sandi baru memenuhi ketentuan minimal Supabase Auth.
+<img width="717" height="1600" alt="WhatsApp Image 2026-12-17 at 08 08 34" src="https://github.com/user-attachments/assets/67cb84f2-fb49-48e3-a9f6-9f7ed6e6c01d" />
 
 ### 4.5 Dashboard & Manajemen Produk (Admin)
 
@@ -156,6 +160,7 @@ Aplikasi Dapur Chikara memiliki dua peran utama yang dibedakan berdasarkan akun 
   5. *(Uji Fallback)* Apabila perangkat berada dalam mode luring (*offline*), pengguna baru belum memiliki riwayat transaksi, atau *native module* TFLite tidak tersedia, sistem tetap menampilkan daftar rekomendasi alternatif secara otomatis melalui mekanisme *fallback* lokal (`susunRekomendasiLokal`).
 - **Tampilan di layar:** Deretan kartu produk rekomendasi pada beranda yang dapat diketuk untuk dilihat detailnya atau dipesan.
 - **Bila gagal:** Jika rekomendasi gagal dimuat dari server/*Edge Function*, aplikasi secara otomatis beralih ke penyusunan rekomendasi lokal dari katalog tersedia tanpa menyebabkan aplikasi berhenti (*crash*).
+<img width="717" height="1600" alt="WhatsApp Image 2026-12-17 at 08 08 35" src="https://github.com/user-attachments/assets/7ba3a6f0-f1da-4263-99f9-ca21ceeff09e" />
 
 ## 5. Troubleshooting
 
