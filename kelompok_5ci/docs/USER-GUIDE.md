@@ -73,6 +73,9 @@ Aplikasi Dapur Chikara memiliki dua peran utama yang dibedakan berdasarkan akun 
 5. Setelah berhasil masuk, sistem memeriksa peran akun dan mengarahkan Pelanggan ke `HomeScreen.js` atau Admin ke `AdminDashboardScreen.js`.
 
 > Perhatian: Pastikan akun yang digunakan untuk pengujian demo sudah terdaftar di proyek Supabase aktif dan tidak menggunakan data kredensial sementara yang belum terverifikasi.
+<img width="720" height="1600" alt="WhatsApp Image 2026-12-17 at 00 51 29" src="https://github.com/user-attachments/assets/04d292d6-2e7c-45a4-8385-aa493ec054a1" />
+<img width="720" height="1600" alt="WhatsApp Image 2026-12-17 at 00 50 39" src="https://github.com/user-attachments/assets/8a29b1cf-f94d-4b65-a414-3629c4729f91" />
+<img width="720" height="1600" alt="WhatsApp Image 2026-12-17 at 00 50 40" src="https://github.com/user-attachments/assets/0eb6b344-4129-458f-af41-7fe4693174b7" />
 
 ## 4. Panduan per Fitur
 
@@ -89,6 +92,7 @@ Aplikasi Dapur Chikara memiliki dua peran utama yang dibedakan berdasarkan akun 
   6. Ketuk tombol tambah ke keranjang untuk memasukkan produk ke daftar belanja.
 - **Tampilan di layar:** Daftar kartu produk berisi foto, nama roti/kue, harga, kontrol pencarian/filter, serta rincian produk.
 - **Bila gagal:** Jika daftar produk tidak muncul, periksa koneksi internet perangkat lalu tarik layar ke bawah (*pull-to-refresh*) atau buka ulang halaman menu.
+<img width="720" height="1600" alt="WhatsApp Image 2026-12-17 at 00 50 41" src="https://github.com/user-attachments/assets/8ecebe0a-d0c1-41f8-88cb-a5c281c4e0b0" />
 
 ### 4.2 Keranjang Belanja, Alamat, Saldo & Checkout
 
