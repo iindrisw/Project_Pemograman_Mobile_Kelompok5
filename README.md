@@ -1,3 +1,4 @@
+
 # Chikara Bake
 
 Aplikasi pemesanan toko roti (React Native + Expo + Supabase) dengan sistem rekomendasi produk personal berbasis **hybrid filtering**.
@@ -7,10 +8,11 @@ Aplikasi pemesanan toko roti (React Native + Expo + Supabase) dengan sistem reko
 1. Pasang **Expo Go** di HP (Android: Play Store, iOS: App Store).
 2. Scan QR di bawah (Android: dari dalam Expo Go, iOS: dari aplikasi Kamera).
 
-   ![QR Expo Go](docs/qr-expo-go.png)
+   ![QR Expo Go]
+   <img width="291" height="399" alt="WhatsApp Image 2026-12-18 at 20 45 46" src="https://github.com/user-attachments/assets/46376f07-5d25-4ba2-b8a4-6cc5086c0c22" />
 
    > QR ini dibuat saat publikasi. Cara membuat atau memperbaruinya ada di bagian *Membuat QR* di bawah.
-3. Daftar akun baru lewat tab **Register**, lalu pilih produk dan checkout.
+4. Daftar akun baru lewat tab **Register**, lalu pilih produk dan checkout.
    Isi saldo dulu di Profile > Saldo & Pembayaran (saldo simulasi, bukan uang sungguhan).
 
 ## Fitur
